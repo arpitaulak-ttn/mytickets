@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jcr:root xmlns:sling="http://sling.apache.org/jcr/sling/1.0" xmlns:cq="http://www.day.com/jcr/cq/1.0" xmlns:jcr="http://www.jcp.org/jcr/1.0"
+    jcr:primaryType="cq:Page">
+    <jcr:content
+        jcr:primaryType="cq:PageContent"
+        jcr:title="Tickets"
+        cq:template="/conf/mytickets/settings/wcm/templates/page-content"
+        sling:resourceType="mytickets/components/page">
+        <root
+            jcr:primaryType="nt:unstructured"
+            sling:resourceType="mytickets/components/container"
+            layout="responsiveGrid">
+            <container
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="mytickets/components/container"
+                layout="responsiveGrid">
+                <container
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="mytickets/components/container">
+                <ticket_list
+                    jcr:primaryType="nt:unstructured"
+                    sling:resourceType="mytickets/components/ticket-list"
+                    apiBasePath="/bin/mytickets/api/tickets"
+                    detailPagePath="/content/mytickets/us/en/tickets/detail"
+                    createPagePath="/content/mytickets/us/en/tickets/create"
+                    resultsHeading="Support tickets"
+                    emptyMessage="No tickets found.">
+                    <cq:responsive jcr:primaryType="nt:unstructured">
+                        <default
+                            jcr:primaryType="nt:unstructured"
+                            offset="0"
+                            width="12"/>
+                    </cq:responsive>
+                </ticket_list>
+                </container>
+            </container>
+        </root>
+    </jcr:content>
+    <create/>
+    <detail/>
+</jcr:root>

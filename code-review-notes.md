@@ -1,0 +1,120 @@
+# Code Review Notes
+
+AI-assisted code review performed during and after Core implementation. Severity: **High** / **Medium** / **Low**.
+
+Review areas: Java/AEM practices, state machine, persistence, services, API, frontend, security, service-user config, Dispatcher, tests, error handling, maintainability.
+
+---
+
+## Findings
+
+### CR-01 — API path documentation drift
+
+| | |
+| - | - |
+| **Severity** | Medium |
+| **Finding** | Planning docs referenced `/bin/mytickets` while implementation uses `/bin/mytickets/api/tickets` (`TicketApiConstants.BASE_PATH`). |
+| **Decision** | Update documentation to match implementation; no servlet path change (working ITs). |
+| **Fix** | `api-contract.md`, `README.md`, `implementation-plan.md` |
+| **Validation** | Cross-check with `TicketApiHttpSupport.BASE_PATH` and Dispatcher `filters.any` |
+
+### CR-02 — Frontend must not enforce state machine
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Risk of duplicating transition rules in JavaScript. |
+| **Decision** | Accept UX hints only (`ticket-status-hints.js` disables unlikely buttons); backend remains authoritative. |
+| **Fix** | Detail component shows all status buttons; invalid transitions return 409 from API. |
+| **Validation** | `TicketApiIT.invalidTransitionsReturn409AndLeaveStatusUnchanged` |
+
+### CR-03 — Service user and ACLs
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Ticket writes must not use anonymous or request user for JCR persistence. |
+| **Decision** | Accept repoinit + service-user mapper pattern. |
+| **Fix** | `mytickets-service` user, ACL on `/content/mytickets/tickets`, `ServiceResourceResolverProvider` |
+| **Validation** | Repository tests; successful persistence on Publish |
+
+### CR-04 — UserManager validation without authentication
+
+| | |
+| - | - |
+| **Severity** | Medium |
+| **Finding** | `createdBy`/`assignedTo` are client-supplied; must validate existence only. |
+| **Decision** | Accept for Core; document as known limitation (no caller identity verification). |
+| **Fix** | `UserValidationService` |
+| **Validation** | `UserValidationServiceTest`, `TicketApiIT.createTicketRejectsUnknownUser` |
+
+### CR-05 — Dispatcher must allow mutating API methods
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Default deny rules could block PATCH/POST to ticket API. |
+| **Decision** | Explicit allow rules for GET/POST/PATCH on `/bin/mytickets/api/tickets*`. |
+| **Fix** | `dispatcher/.../filters.any` |
+| **Validation** | Config review; live Dispatcher E2E validated manually (2026-08-25, `test-results.md`) |
+
+### CR-06 — Do not expose JCR paths in JSON
+
+| | |
+| - | - |
+| **Severity** | Medium |
+| **Finding** | API DTOs must use logical IDs, not `/content/mytickets/tickets/...` paths. |
+| **Decision** | Accept — repositories map nodes to DTOs. |
+| **Validation** | API response inspection in servlet tests and ITs |
+
+### CR-07 — HTL must remain thin
+
+| | |
+| - | - |
+| **Severity** | Medium |
+| **Finding** | Business logic in HTL or Sling Models would couple UI to ticket data. |
+| **Decision** | Models expose author dialog config only; ticket data via `fetch()` in JS. |
+| **Validation** | Component review |
+
+### CR-08 — CSRF for browser mutations
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Browser POST/PATCH without CSRF fails on AEM. |
+| **Decision** | Accept CSRF token helper in `ticket-api.js`. |
+| **Validation** | Manual UI mutation flows |
+
+### CR-09 — Archetype IT noise
+
+| | |
+| - | - |
+| **Severity** | Low |
+| **Finding** | `GetPageIT` / `CreatePageIT` require Author; fail when only Publish runs. |
+| **Decision** | Document in `test-results.md`; full suite passes when Author is running (33/33 on 2026-08-25). |
+| **Rejected** | Disabling Failsafe entirely. |
+
+---
+
+## Intentionally rejected suggestions
+
+| Suggestion | Reason rejected |
+| ---------- | ---------------- |
+| SPA / React frontend | Out of scope; AEM component architecture required |
+| Authentication / RBAC | Core exclusion |
+| Client-side state machine | Backend must remain authoritative |
+| Reject field edits on Closed/Cancelled tickets | Human decision: field updates allowed on any status |
+| Pagination and sorting | Core exclusion |
+| Single mega-prompt full app generation | Too risky; incremental slices preferred |
+
+---
+
+## Maintainability observations
+
+- Clear layering: servlet → service → repository → JCR
+- State machine isolated in `TicketStateMachine`
+- Shared frontend utilities (`ticket-api.js`, `ticket-ui.js`)
+- Test coverage strongest around state machine and API ITs
+- Documentation now aligned to actual API base path
+
+See `review-fixes.md` for applied fixes.

@@ -1,0 +1,6 @@
+{
+    "resource.resolver.mapping": [
+        "/content/mytickets/:/",
+        "/:/"
+    ]
+}

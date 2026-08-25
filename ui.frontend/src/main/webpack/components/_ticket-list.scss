@@ -1,0 +1,193 @@
+@import 'ticket-shared';
+
+.cmp-ticket-list {
+    &__toolbar {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: $ticket-space-md;
+        margin-bottom: $ticket-space-md;
+
+        @media (max-width: 640px) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    &__search-group {
+        display: flex;
+        flex-direction: column;
+        gap: $ticket-space-xs;
+        min-width: 0;
+    }
+
+    &__filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: $ticket-space-xs;
+        min-width: 11rem;
+
+        @media (max-width: 640px) {
+            min-width: 0;
+        }
+    }
+
+    &__search-label,
+    &__status-label {
+        font-size: $ticket-font-size-sm;
+        font-weight: $ticket-font-weight-medium;
+        color: $ticket-color-text;
+    }
+
+    &__summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: $ticket-space-sm;
+        margin-bottom: $ticket-space-md;
+        font-size: $ticket-font-size-sm;
+        color: $ticket-color-text-muted;
+
+        &[hidden] {
+            display: none !important;
+        }
+    }
+
+    &__results-panel {
+        overflow: hidden;
+    }
+
+    &__table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: $ticket-font-size-sm;
+    }
+
+    &__table thead th {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid $ticket-color-border;
+        background: $ticket-color-background;
+        font-size: $ticket-font-size-xs;
+        font-weight: $ticket-font-weight-semibold;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: $ticket-color-text-muted;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    &__table tbody td {
+        padding: 0.875rem 1rem;
+        border-bottom: 1px solid $ticket-color-border;
+        vertical-align: middle;
+        color: $ticket-color-text;
+    }
+
+    &__row {
+        cursor: pointer;
+        transition: background-color 0.12s ease;
+
+        &:hover,
+        &:focus-visible {
+            background: $ticket-color-primary-subtle;
+            outline: none;
+        }
+
+        &:last-child td {
+            border-bottom: none;
+        }
+    }
+
+    &__ticket-id {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: $ticket-font-size-xs;
+        color: $ticket-color-text-muted;
+        white-space: nowrap;
+    }
+
+    &__ticket-title {
+        font-weight: $ticket-font-weight-medium;
+        color: $ticket-color-text;
+    }
+
+    &__date {
+        white-space: nowrap;
+        color: $ticket-color-text-muted;
+        font-size: $ticket-font-size-xs;
+    }
+
+    &__view-link {
+        font-size: $ticket-font-size-sm;
+        font-weight: $ticket-font-weight-medium;
+        color: $ticket-color-primary;
+        text-decoration: none;
+        white-space: nowrap;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+    }
+
+    &__retry {
+        margin-left: $ticket-space-sm;
+    }
+
+    @media (max-width: 900px) {
+        &__table thead {
+            display: none;
+        }
+
+        &__table,
+        &__table tbody,
+        &__table tr,
+        &__table td {
+            display: block;
+            width: 100%;
+        }
+
+        &__row {
+            margin-bottom: $ticket-space-md;
+            padding: $ticket-space-md;
+            border: 1px solid $ticket-color-border;
+            border-radius: $ticket-radius-md;
+            background: $ticket-color-surface;
+        }
+
+        &__row:last-child {
+            margin-bottom: 0;
+        }
+
+        &__table tbody td {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: $ticket-space-md;
+            padding: $ticket-space-sm 0;
+            border-bottom: 1px solid $ticket-color-border;
+
+            &::before {
+                content: attr(data-label);
+                flex: 0 0 7rem;
+                font-size: $ticket-font-size-xs;
+                font-weight: $ticket-font-weight-semibold;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                color: $ticket-color-text-subtle;
+            }
+
+            &:last-child {
+                border-bottom: none;
+                padding-top: $ticket-space-md;
+                justify-content: flex-end;
+
+                &::before {
+                    display: none;
+                }
+            }
+        }
+    }
+}

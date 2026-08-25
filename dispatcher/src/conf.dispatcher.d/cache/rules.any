@@ -1,0 +1,13 @@
+#
+# This file contains the cache rules, and can be customized.
+#
+# By default, it includes the default rules.
+#
+
+$include "./default_rules.any"
+
+# My Ticket System ticket API - do not cache dynamic responses
+/0020 {
+    /glob "/bin/mytickets/api/tickets*"
+    /type "deny"
+}

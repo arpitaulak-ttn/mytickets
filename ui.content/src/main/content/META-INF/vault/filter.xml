@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workspaceFilter version="1.0">
+    <filter root="/conf/mytickets" mode="merge"/>
+    <filter root="/content/mytickets" mode="merge"/>
+    <filter root="/content/dam/mytickets" mode="merge">
+        <exclude pattern="/content/dam/mytickets(/.*)?"/>
+        <include pattern="/content/dam/mytickets/jcr:content(/.*)?"/>
+    </filter>
+    <filter root="/content/dam/mytickets/asset.jpg" mode="merge"/>
+    <filter root="/content/experience-fragments/mytickets" mode="merge"/>
+</workspaceFilter>

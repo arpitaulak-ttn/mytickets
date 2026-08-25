@@ -1,0 +1,5 @@
+{
+    "user.mapping": [
+        "mytickets.core:mytickets-service=[mytickets-service]"
+    ]
+}

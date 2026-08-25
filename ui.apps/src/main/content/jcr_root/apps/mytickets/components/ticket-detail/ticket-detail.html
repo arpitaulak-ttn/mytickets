@@ -1,0 +1,220 @@
+<!--/*
+    Copyright 2026 My Ticket System
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/-->
+<article class="cmp-ticket-app cmp-ticket-detail"
+         data-cmp-is="ticket-detail"
+         data-sly-use.model="com.mytickets.core.models.TicketDetailModel"
+         data-api-base="${model.apiBasePath}"
+         data-list-page="${model.listPagePath}"
+         data-default-created-by="${model.defaultCreatedBy}">
+    <a data-sly-test="${model.listPagePath}"
+       class="cmp-ticket-app__back"
+       data-cmp-hook-ticket-detail="back-link"
+       href="${model.listPagePath}">Back to tickets</a>
+
+    <header class="cmp-ticket-detail__hero">
+        <div class="cmp-ticket-detail__hero-top">
+            <span class="cmp-ticket-detail__ticket-id" data-cmp-hook-ticket-detail="ticket-id"></span>
+            <span data-cmp-hook-ticket-detail="status-badge"></span>
+        </div>
+        <h1 class="cmp-ticket-detail__title" data-cmp-hook-ticket-detail="title">Ticket</h1>
+        <p class="cmp-ticket-detail__status-row">
+            <span class="cmp-ticket-detail__status-label">Current status</span>
+            <span data-cmp-hook-ticket-detail="status"></span>
+        </p>
+    </header>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--loading"
+         data-cmp-hook-ticket-detail="loading"
+         hidden
+         role="status"
+         aria-live="polite">
+        <span class="cmp-ticket-spinner" aria-hidden="true"></span>
+        <span class="cmp-ticket-alert__content">Loading ticket…</span>
+    </div>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--error"
+         data-cmp-hook-ticket-detail="error"
+         hidden
+         role="alert">
+        <div class="cmp-ticket-alert__content">
+            <span class="cmp-ticket-alert__title">Unable to load ticket</span>
+            <span data-cmp-hook-ticket-detail="error-message"></span>
+        </div>
+    </div>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--empty"
+         data-cmp-hook-ticket-detail="not-found"
+         hidden
+         role="status">
+        <span class="cmp-ticket-alert__title">Ticket not found</span>
+        <span>The requested ticket could not be found. It may have been removed or the link is incorrect.</span>
+    </div>
+
+    <div class="cmp-ticket-detail__layout" data-cmp-hook-ticket-detail="content">
+        <div class="cmp-ticket-detail__main">
+            <section class="cmp-ticket-app__panel">
+                <h2 class="cmp-ticket-app__section-title">Details</h2>
+                <p class="cmp-ticket-app__section-desc">Update ticket information. Changes are saved when you click Save changes.</p>
+                <form data-cmp-hook-ticket-detail="fields-form" novalidate>
+                    <div class="cmp-ticket-app__field">
+                        <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                               for="${resource.path @ context='attribute'}_title">Title</label>
+                        <input class="cmp-ticket-app__input"
+                               id="${resource.path @ context='attribute'}_title"
+                               name="title"
+                               type="text"
+                               required
+                               data-cmp-hook-ticket-detail="field-title"/>
+                    </div>
+                    <div class="cmp-ticket-app__field">
+                        <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                               for="${resource.path @ context='attribute'}_description">Description</label>
+                        <textarea class="cmp-ticket-app__textarea"
+                                  id="${resource.path @ context='attribute'}_description"
+                                  name="description"
+                                  rows="6"
+                                  required
+                                  data-cmp-hook-ticket-detail="field-description"></textarea>
+                    </div>
+                    <div class="cmp-ticket-form__field-group cmp-ticket-form__field-group--split">
+                        <div class="cmp-ticket-app__field">
+                            <label class="cmp-ticket-app__label"
+                                   for="${resource.path @ context='attribute'}_priority">Priority</label>
+                            <select class="cmp-ticket-app__select"
+                                    id="${resource.path @ context='attribute'}_priority"
+                                    name="priority"
+                                    data-cmp-hook-ticket-detail="field-priority">
+                                <option value="LOW">Low</option>
+                                <option value="MEDIUM">Medium</option>
+                                <option value="HIGH">High</option>
+                                <option value="CRITICAL">Critical</option>
+                            </select>
+                        </div>
+                        <div class="cmp-ticket-app__field">
+                            <label class="cmp-ticket-app__label"
+                                   for="${resource.path @ context='attribute'}_assignedTo">Assignee</label>
+                            <select class="cmp-ticket-app__select"
+                                    id="${resource.path @ context='attribute'}_assignedTo"
+                                    name="assignedTo"
+                                    data-cmp-hook-ticket-detail="field-assignedTo">
+                                <option value="">Unassigned</option>
+                                <option data-sly-repeat.option="${model.assigneeOptions}"
+                                        value="${option.userId}">${option.label}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="cmp-ticket-alert cmp-ticket-alert--error"
+                         data-cmp-hook-ticket-detail="fields-error"
+                         hidden
+                         role="alert"></div>
+                    <div class="cmp-ticket-alert cmp-ticket-alert--success"
+                         data-cmp-hook-ticket-detail="fields-success"
+                         hidden
+                         role="status"
+                         aria-live="polite"></div>
+
+                    <div class="cmp-ticket-app__actions">
+                        <button class="cmp-ticket-app__button cmp-ticket-app__button--primary"
+                                type="submit"
+                                data-cmp-hook-ticket-detail="save-fields">Save changes</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="cmp-ticket-app__panel">
+                <h2 class="cmp-ticket-app__section-title">Comments</h2>
+                <p class="cmp-ticket-app__section-desc">Activity and discussion for this ticket.</p>
+                <ul class="cmp-ticket-detail__comments" data-cmp-hook-ticket-detail="comments-list" aria-live="polite"></ul>
+                <form class="cmp-ticket-detail__comment-form" data-cmp-hook-ticket-detail="comment-form" novalidate>
+                    <div class="cmp-ticket-app__field">
+                        <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                               for="${resource.path @ context='attribute'}_comment">Add comment</label>
+                        <textarea class="cmp-ticket-app__textarea"
+                                  id="${resource.path @ context='attribute'}_comment"
+                                  name="message"
+                                  rows="3"
+                                  required
+                                  placeholder="Write an update or note for the team"
+                                  data-cmp-hook-ticket-detail="comment-message"></textarea>
+                    </div>
+                    <div class="cmp-ticket-app__field">
+                        <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                               for="${resource.path @ context='attribute'}_commentBy">Comment by</label>
+                        <input class="cmp-ticket-app__input"
+                               id="${resource.path @ context='attribute'}_commentBy"
+                               name="createdBy"
+                               type="text"
+                               required
+                               value="${model.defaultCreatedBy}"
+                               data-cmp-hook-ticket-detail="comment-created-by"/>
+                    </div>
+                    <div class="cmp-ticket-alert cmp-ticket-alert--error"
+                         data-cmp-hook-ticket-detail="comment-error"
+                         hidden
+                         role="alert"></div>
+                    <div class="cmp-ticket-app__actions">
+                        <button class="cmp-ticket-app__button cmp-ticket-app__button--primary"
+                                type="submit"
+                                data-cmp-hook-ticket-detail="comment-submit">Add comment</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <aside class="cmp-ticket-detail__sidebar">
+            <section class="cmp-ticket-app__panel">
+                <h2 class="cmp-ticket-app__section-title">Metadata</h2>
+                <dl class="cmp-ticket-app__meta-grid">
+                    <div class="cmp-ticket-app__meta-item">
+                        <dt class="cmp-ticket-app__meta-label">Created by</dt>
+                        <dd class="cmp-ticket-app__meta-value" data-cmp-hook-ticket-detail="created-by"></dd>
+                    </div>
+                    <div class="cmp-ticket-app__meta-item">
+                        <dt class="cmp-ticket-app__meta-label">Created</dt>
+                        <dd class="cmp-ticket-app__meta-value" data-cmp-hook-ticket-detail="created-at"></dd>
+                    </div>
+                    <div class="cmp-ticket-app__meta-item">
+                        <dt class="cmp-ticket-app__meta-label">Last updated</dt>
+                        <dd class="cmp-ticket-app__meta-value" data-cmp-hook-ticket-detail="updated-at"></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="cmp-ticket-app__panel">
+                <h2 class="cmp-ticket-app__section-title">Change status</h2>
+                <p class="cmp-ticket-app__section-desc">Move this ticket through its lifecycle. Only valid transitions are enabled.</p>
+                <div class="cmp-ticket-detail__status-actions" data-cmp-hook-ticket-detail="status-actions" role="group" aria-label="Status transitions">
+                    <button type="button"
+                            class="cmp-ticket-detail__status-button"
+                            data-sly-repeat.status="${model.statusOptions}"
+                            data-cmp-hook-ticket-detail="status-button"
+                            data-status="${status}">${status}</button>
+                </div>
+                <div class="cmp-ticket-alert cmp-ticket-alert--error"
+                     data-cmp-hook-ticket-detail="status-error"
+                     hidden
+                     role="alert"
+                     aria-live="assertive"></div>
+                <div class="cmp-ticket-alert cmp-ticket-alert--success"
+                     data-cmp-hook-ticket-detail="status-success"
+                     hidden
+                     role="status"
+                     aria-live="polite"></div>
+            </section>
+        </aside>
+    </div>
+</article>

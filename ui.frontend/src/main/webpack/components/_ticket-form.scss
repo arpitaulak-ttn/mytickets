@@ -1,0 +1,18 @@
+@import 'ticket-shared';
+
+.cmp-ticket-form {
+    &__form-panel {
+        max-width: 40rem;
+    }
+
+    &__field-group {
+        display: grid;
+        gap: $ticket-space-md;
+
+        @media (min-width: 640px) {
+            &--split {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    }
+}

@@ -1,0 +1,41 @@
+You are assisting with an AEM as a Cloud Service Support Ticket Management System.
+
+Project constraints:
+
+- Use the existing AEM project generated from the latest available AEM project archetype as the source of truth.
+- Do not replace or restructure the archetype unnecessarily.
+- Follow existing project conventions before introducing new patterns.
+- Core scope must be completed before Stretch functionality.
+- Use AEM JCR as the persistence layer.
+- Use OSGi services for business logic.
+- Keep Sling Servlet/API handling thin.
+- Keep repository access isolated from API handling.
+- Backend validation is authoritative.
+- The ticket state machine must be enforced by backend logic.
+- Do not rely on frontend logic to enforce business rules.
+- No secrets or credentials may be committed.
+- Do not invent AEM APIs, annotations, services, or project structures.
+- Verify AEM-specific assumptions against the actual project and available documentation when possible.
+- Prefer minimal, maintainable implementations over unnecessary abstractions.
+- Do not modify unrelated files.
+- Do not implement Stretch features unless explicitly requested.
+- Before large changes, explain the proposed approach.
+- After implementation, run the most relevant tests/build validation.
+- Never claim a test passes unless it was actually executed.
+
+Required state transitions:
+
+Open -> In Progress
+In Progress -> Resolved
+Resolved -> Closed
+Open -> Cancelled
+In Progress -> Cancelled
+
+All other transitions are invalid.
+
+When modifying existing code:
+1. Inspect the relevant implementation first.
+2. Understand its relationship with the rest of the project.
+3. Make the smallest appropriate change.
+4. Validate the change.
+5. Report what changed and what was validated.

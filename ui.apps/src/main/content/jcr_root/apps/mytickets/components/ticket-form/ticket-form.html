@@ -1,0 +1,156 @@
+<!--/*
+    Copyright 2026 My Ticket System
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+*/-->
+<div class="cmp-ticket-app cmp-ticket-form"
+     data-cmp-is="ticket-form"
+     data-mode="create"
+     data-sly-use.model="com.mytickets.core.models.TicketFormModel"
+     data-api-base="${model.apiBasePath}"
+     data-list-page="${model.listPagePath}"
+     data-detail-page="${model.detailPagePath}"
+     data-redirect-target="${model.successRedirectTarget}">
+    <header class="cmp-ticket-app__header">
+        <div class="cmp-ticket-app__header-text">
+            <h1 class="cmp-ticket-app__title" data-cmp-hook-ticket-form="title-heading">Create ticket</h1>
+            <p class="cmp-ticket-app__subtitle" data-cmp-hook-ticket-form="subtitle">
+                Submit a new support request. Required fields are marked with an asterisk.
+            </p>
+        </div>
+    </header>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--loading"
+         data-cmp-hook-ticket-form="loading"
+         hidden
+         role="status"
+         aria-live="polite">
+        <span class="cmp-ticket-spinner" aria-hidden="true"></span>
+        <span class="cmp-ticket-alert__content">Loading ticket…</span>
+    </div>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--error"
+         data-cmp-hook-ticket-form="error"
+         hidden
+         role="alert">
+        <div class="cmp-ticket-alert__content">
+            <span class="cmp-ticket-alert__title">Unable to save ticket</span>
+            <span data-cmp-hook-ticket-form="error-message"></span>
+        </div>
+    </div>
+
+    <div class="cmp-ticket-alert cmp-ticket-alert--success"
+         data-cmp-hook-ticket-form="success"
+         hidden
+         role="status"
+         aria-live="polite"></div>
+
+    <form class="cmp-ticket-app__panel cmp-ticket-form__form-panel"
+          data-cmp-hook-ticket-form="form"
+          novalidate>
+        <div class="cmp-ticket-app__field">
+            <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                   for="${resource.path @ context='attribute'}_title">Title</label>
+            <input class="cmp-ticket-app__input"
+                   id="${resource.path @ context='attribute'}_title"
+                   name="title"
+                   type="text"
+                   required
+                   maxlength="200"
+                   placeholder="Brief summary of the issue"
+                   data-cmp-hook-ticket-form="title"
+                   aria-describedby="${resource.path @ context='attribute'}_title_error"/>
+            <p class="cmp-ticket-app__field-error"
+               id="${resource.path @ context='attribute'}_title_error"
+               data-cmp-hook-field-error
+               hidden></p>
+        </div>
+
+        <div class="cmp-ticket-app__field">
+            <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                   for="${resource.path @ context='attribute'}_description">Description</label>
+            <textarea class="cmp-ticket-app__textarea"
+                      id="${resource.path @ context='attribute'}_description"
+                      name="description"
+                      rows="5"
+                      required
+                      placeholder="Describe the issue, steps to reproduce, and expected outcome"
+                      data-cmp-hook-ticket-form="description"
+                      aria-describedby="${resource.path @ context='attribute'}_description_error"></textarea>
+            <p class="cmp-ticket-app__field-error"
+               id="${resource.path @ context='attribute'}_description_error"
+               data-cmp-hook-field-error
+               hidden></p>
+        </div>
+
+        <div class="cmp-ticket-form__field-group cmp-ticket-form__field-group--split">
+            <div class="cmp-ticket-app__field">
+                <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                       for="${resource.path @ context='attribute'}_priority">Priority</label>
+                <select class="cmp-ticket-app__select"
+                        id="${resource.path @ context='attribute'}_priority"
+                        name="priority"
+                        required
+                        data-cmp-hook-ticket-form="priority">
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM" selected>Medium</option>
+                    <option value="HIGH">High</option>
+                    <option value="CRITICAL">Critical</option>
+                </select>
+            </div>
+
+            <div class="cmp-ticket-app__field">
+                <label class="cmp-ticket-app__label"
+                       for="${resource.path @ context='attribute'}_assignedTo">Assignee</label>
+                <select class="cmp-ticket-app__select"
+                        id="${resource.path @ context='attribute'}_assignedTo"
+                        name="assignedTo"
+                        data-cmp-hook-ticket-form="assignedTo">
+                    <option value="">Unassigned</option>
+                    <option data-sly-repeat.option="${model.assigneeOptions}"
+                            value="${option.userId}">${option.label}</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="cmp-ticket-app__field"
+             data-cmp-hook-ticket-form="createdBy-field">
+            <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
+                   for="${resource.path @ context='attribute'}_createdBy">Created by</label>
+            <input class="cmp-ticket-app__input"
+                   id="${resource.path @ context='attribute'}_createdBy"
+                   name="createdBy"
+                   type="text"
+                   required
+                   placeholder="Your user ID (e.g. admin)"
+                   value="${model.defaultCreatedBy}"
+                   data-cmp-hook-ticket-form="createdBy"
+                   aria-describedby="${resource.path @ context='attribute'}_createdBy_error"/>
+            <p class="cmp-ticket-app__hint">Use a valid AEM user ID from the seed accounts.</p>
+            <p class="cmp-ticket-app__field-error"
+               id="${resource.path @ context='attribute'}_createdBy_error"
+               data-cmp-hook-field-error
+               hidden></p>
+        </div>
+
+        <div class="cmp-ticket-app__actions">
+            <button class="cmp-ticket-app__button cmp-ticket-app__button--primary"
+                    type="submit"
+                    data-cmp-hook-ticket-form="submit">Create ticket</button>
+            <a data-sly-test="${model.listPagePath}"
+               class="cmp-ticket-app__button cmp-ticket-app__button--secondary"
+               data-cmp-hook-ticket-form="cancel"
+               href="${model.listPagePath}">Cancel</a>
+        </div>
+    </form>
+</div>
