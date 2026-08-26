@@ -3,10 +3,9 @@
         "create path (sling:OrderedFolder) /content/dam/mytickets",
         "create path (nt:unstructured) /content/dam/mytickets/jcr:content",
         "set properties on /content/dam/mytickets/jcr:content\n  set cq:conf{String} to /conf/mytickets\n  set jcr:title{String} to \"My Ticket System\"\nend",
-        "create service user mytickets-service",
+        "create service user mytickets-service with forced path system/cq:services/mytickets",
         "ensure nodes (sling:Folder) /content/mytickets/tickets",
-        "set ACL on /content/mytickets/tickets\n  allow jcr:all for mytickets-service\nend",
-        "set ACL on /home/users\n  allow jcr:read for mytickets-service\nend",
+        "ensure principal ACL for mytickets-service\n  allow jcr:all on /content/mytickets/tickets\n  allow jcr:read on /home/users\nend",
         "create user agent1 with password agent1",
         "create user agent2 with password agent2",
         "create user agent3 with password agent3"

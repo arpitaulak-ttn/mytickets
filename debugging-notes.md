@@ -196,6 +196,49 @@ Manual UI check on Publish ticket list.
 
 ---
 
+## Episode 6 — Repoinit ACL not applied on new instance
+
+### Problem
+
+On a fresh AEM instance, repoinit created `mytickets-service` but did not grant write access to `/content/mytickets/tickets`. Ticket API persistence failed.
+
+### Investigation
+
+Compared repoinit script with AEM as a Cloud Service service-user guidance. Resource-based `set ACL on /path ... for mytickets-service` does not reliably apply for service users; principal ACLs require the user under `system/cq:services`.
+
+Also found `ui.content` installed an empty `/content/mytickets/tickets` node via content package merge, which is unnecessary because repoinit owns that runtime path.
+
+### AI assistance
+
+Recommended switching to:
+
+```text
+create service user mytickets-service with forced path system/cq:services/mytickets
+ensure principal ACL for mytickets-service
+  allow jcr:all on /content/mytickets/tickets
+  allow jcr:read on /home/users
+end
+```
+
+### Human validation
+
+Redeploy `ui.config` to Publish; confirm principal permissions on service user in User Management; verify ticket create via API.
+
+### Root cause
+
+Resource-based `set ACL` for a service user not created under `system/cq:services` — principal ACLs were never applied (AEMaaCS uses principal-based authorization for system service users).
+
+### Fix
+
+- `ui.config/.../RepositoryInitializer~mytickets.cfg.json` — forced path + `ensure principal ACL`
+- Removed `ui.content/.../content/mytickets/tickets/.content.xml` (folder created by repoinit only)
+
+### Regression testing
+
+Redeploy `ui.config`; create ticket via API/UI on Publish.
+
+---
+
 ## Episodes not deeply documented
 
 Smaller issues (content page `cq:responsive`, clientlib entry points, repoinit tickets folder) were resolved during implementation without separate long-form write-ups. See `implementation-plan.md` and git history.

@@ -194,7 +194,7 @@ No custom Oak index is required at Core scale. A custom index may be added in St
 
 ### Service User
 
-A dedicated service user (`mytickets-service`) is created via repoinit in `ui.config` with read/write access to `/content/mytickets/tickets/`.
+A dedicated service user (`mytickets-service`) is created via repoinit in `ui.config` under `system/cq:services/mytickets` with **principal-based** ACLs granting read/write on `/content/mytickets/tickets/` and read on `/home/users` (for `UserManager` validation).
 
 Service-user mapper configuration is in `ui.config/osgiconfig`.
 

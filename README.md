@@ -178,6 +178,7 @@ See `test-results.md` for manual Dispatcher E2E and AEM restart persistence vali
 | UI empty / errors | Browser network tab; CSRF for POST/PATCH |
 | Short URL 404 on Publish | `ui.config` publish resource resolver mapping installed |
 | IT failures | Publish on `:4503`; seed users from repoinit |
+| API 403 / persistence errors | Redeploy `ui.config`; verify `mytickets-service` principal ACL in User Management (not resource ACL on `/content/mytickets/tickets`) |
 | `mvn verify` IT errors | Author ITs need `:4502` or ignore archetype IT classes |
 
 ## Assessment Documentation
