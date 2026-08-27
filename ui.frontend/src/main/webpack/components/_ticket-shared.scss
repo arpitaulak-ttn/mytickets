@@ -45,6 +45,7 @@ $ticket-font-weight-semibold: 600;
     margin: 0 auto;
     padding: $ticket-space-lg $ticket-space-md $ticket-space-xl;
     color: $ticket-color-text;
+    text-align: left;
 
     &__header {
         display: flex;
@@ -83,6 +84,28 @@ $ticket-font-weight-semibold: 600;
         flex-wrap: wrap;
         align-items: center;
         gap: $ticket-space-sm;
+    }
+
+    &__top-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: $ticket-space-sm;
+        margin-bottom: $ticket-space-md;
+    }
+
+    &__top-bar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: $ticket-space-sm;
+        margin-left: auto;
+    }
+
+    &__user-label {
+        font-size: $ticket-font-size-sm;
+        color: $ticket-color-text-muted;
     }
 
     &__back {
@@ -198,6 +221,7 @@ $ticket-font-weight-semibold: 600;
 
     &__field {
         margin-bottom: $ticket-space-md;
+        text-align: left;
     }
 
     &__label {
@@ -231,11 +255,14 @@ $ticket-font-weight-semibold: 600;
     &__select {
         display: block;
         width: 100%;
+        max-width: 100%;
+        margin: 0;
         padding: 0.625rem 0.75rem;
         border: 1px solid $ticket-color-border-strong;
         border-radius: $ticket-radius-md;
         background: $ticket-color-surface;
         color: $ticket-color-text;
+        text-align: left;
         line-height: 1.5;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
 

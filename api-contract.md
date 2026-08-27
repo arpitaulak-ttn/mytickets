@@ -11,9 +11,27 @@ The API exposes ticket-management functionality through **HTTP/JSON endpoints on
 | Runtime | Publisher (canonical) |
 | Servlet registration | `@SlingServletPaths` in `core` module |
 | Content type | `application/json` |
-| Authentication | None in Core |
+| Authentication | **Stretch:** AEM session required. Anonymous requests to protected API paths receive HTTP `401`. |
+| Authorization | **Stretch:** `TicketApiAuthorizationFilter` enforces group membership before servlet execution. |
 
 JSON responses do not expose internal JCR node paths or structures.
+
+### Authentication & Authorization (Stretch)
+
+| HTTP method | Authorization check |
+| ----------- | ------------------- |
+| `GET` | Authenticated + member of `mytickets-users` |
+| `POST`, `PATCH` | Authenticated + member of `mytickets-agents` or `mytickets-admins` |
+
+Identity is resolved from the AEM request session (`request.getRemoteUser()` via `AuthenticatedUserRequestFilter` / `RequestAuthenticatedUserSource`, with fallback to `ResourceResolver.getUserID()`).
+
+| Failure | HTTP | Code | Message (typical) |
+| ------- | ---- | ---- | ----------------- |
+| Not authenticated | `401` | `UNAUTHORIZED` | Authentication required |
+| Authenticated but not in `mytickets-users` | `403` | `FORBIDDEN` | Ticket system access is required |
+| Authenticated user, read OK, mutation without agent/admin | `403` | `FORBIDDEN` | Agent access is required |
+
+Frontend `data-can-write` and disabled form fields are **UX only**. Direct API calls are still subject to server authorization.
 
 ### Error Structure
 
@@ -33,16 +51,23 @@ JSON responses do not expose internal JCR node paths or structures.
 | `200` | Successful read or update |
 | `201` | Successful creation |
 | `400` | Invalid request / validation failure |
+| `401` | **Stretch:** Not authenticated |
+| `403` | **Stretch:** Authenticated but not authorized for the operation |
 | `404` | Ticket or user not found |
 | `409` | Invalid status transition |
 | `500` | Server / persistence failure |
 
 ### User References
 
-* `createdBy` and `assignedTo` are **client-supplied AEM user IDs**.
-* Backend validates existence via AEM `UserManager`.
-* Caller identity is not verified (no authentication in Core).
+* `createdBy` is **server-derived** from the authenticated AEM session user on create (ticket and comment). The client **must not** send `createdBy`.
+* `assignedTo` is an optional AEM user ID supplied by the client on create/update.
+* Backend validates `assignedTo` (when provided): user must exist and be a member of `mytickets-agents` or `mytickets-admins`.
+* Caller identity is verified via AEM session + group membership (Stretch).
 * `assignedTo` is **optional** on ticket creation.
+
+### Forbidden client fields
+
+`RequestBodyParser` rejects client-supplied: `id`, `status`, `createdBy`, `createdAt`, `updatedAt` on ticket create/update; `id`, `ticketId`, `createdBy`, `createdAt` on comment create → HTTP `400` `VALIDATION_ERROR`.
 
 ### Field Updates vs Status
 
@@ -65,12 +90,11 @@ JSON responses do not expose internal JCR node paths or structures.
   "title": "Unable to access application",
   "description": "User receives an error when logging in.",
   "priority": "HIGH",
-  "assignedTo": "agent1",
-  "createdBy": "admin"
+  "assignedTo": "agent1"
 }
 ```
 
-`assignedTo` is optional and may be omitted.
+`assignedTo` is optional and may be omitted. **`createdBy` must not be sent** — it is set server-side from the authenticated user.
 
 ### Response — HTTP 201
 
@@ -95,8 +119,9 @@ New tickets always start with status `Open`. `createdAt` and `updatedAt` are ser
 * `title` required
 * `description` required
 * `priority` must be one of: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`
-* `createdBy` required; must reference an existing AEM user
-* `assignedTo` optional; when provided, must reference an existing AEM user
+* `createdBy` **must not** be supplied by client; server sets from authenticated user
+* `assignedTo` optional; when provided, must be an existing AEM user in `mytickets-agents` or `mytickets-admins`
+* **Stretch:** caller must be authenticated agent/admin (`POST` authorization)
 
 ### Errors
 
@@ -284,10 +309,11 @@ The ticket status must remain unchanged.
 
 ```json
 {
-  "message": "The issue has been reproduced.",
-  "createdBy": "agent1"
+  "message": "The issue has been reproduced."
 }
 ```
+
+`createdBy` must not be sent — server sets from authenticated user.
 
 ### Response — HTTP 201
 
@@ -305,12 +331,15 @@ The ticket status must remain unchanged.
 
 * `message` required and non-empty
 * Ticket must exist
-* `createdBy` required; must reference an existing AEM user
+* `createdBy` must not be supplied by client
+* **Stretch:** caller must be authenticated agent/admin (`POST` authorization)
 
 ### Errors
 
-* `400` — invalid comment
-* `404` — ticket or user not found
+* `400` — invalid comment or client-supplied forbidden fields
+* `401` — not authenticated
+* `403` — not authorized (agent/admin required)
+* `404` — ticket not found
 * `500` — server failure
 
 ---
@@ -343,11 +372,12 @@ The ticket status must remain unchanged.
 
 ---
 
-## Dispatcher
+## Dispatcher (Core + Stretch)
 
-* `/bin/mytickets/api/tickets*` requests must be allowed through Dispatcher filters.
-* Dynamic API responses must not be cached.
-* See `dispatcher/` module configuration.
+* `/bin/mytickets/api/tickets*` — allowed (GET/POST/PATCH)
+* **Stretch:** Granite login, Sling login, logout paths — allowed
+* Dynamic API responses, ticket HTML pages, and login paths — not cached
+* See `dispatcher/src/conf.dispatcher.d/filters/filters.any` and `cache/rules.any`
 
 ## Error Principles
 
@@ -361,10 +391,13 @@ The API must:
 * enforce state-machine rules on the backend only
 * return HTTP `409` for invalid status transitions
 
-## Out of Scope (Core)
+## Out of Scope (remaining)
 
-* Authentication / session-based user identity
-* Role-based authorization
-* User lookup API
+* User lookup API (beyond agent group dropdown)
 * Pagination and sorting
 * OpenAPI/Swagger documentation endpoint
+
+## Implemented in Stretch (formerly out of scope)
+
+* Authentication / session-based user identity (AEM native)
+* Role-based authorization (AEM groups)

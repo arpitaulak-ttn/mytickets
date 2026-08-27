@@ -2,12 +2,12 @@
 
 This document records **executed** test runs only. Results not run locally are marked as not executed.
 
-**Last execution date:** 2026-08-25  
-**Environment:** macOS, Java 21, AEM Author on `localhost:4502`, AEM Publish on `localhost:4503`
+**Last execution date:** 2026-08-27 (Stretch gap verification)  
+**Environment:** macOS, Java 21, AEM Author on `localhost:4502`, AEM Publish on `localhost:4503`, Dispatcher
 
 ---
 
-## Unit Tests — `core`
+## Unit Tests — `core` (2026-08-26)
 
 **Command:**
 
@@ -19,10 +19,31 @@ mvn test -pl core
 
 | Metric | Value |
 | ------ | ----- |
-| Tests run | 176 |
+| Tests run | 187 |
 | Failures | 0 |
 | Errors | 0 |
 | Skipped | 0 |
+
+### Stretch auth-related unit tests (added)
+
+| Class | Focus |
+| ----- | ----- |
+| `TicketApiAuthorizationFilterTest` | Anonymous GET → 401; `ticketuser` read; `ticketuser` POST → 403; `agent1` POST → 201, `createdBy=agent1` |
+| `AuthenticatedUserRequestFilterTest` | Binds `remoteUser` for authorization; clears after request |
+| `TicketAuthorizationServiceTest` | `listAgentAssigneeOptions` returns all agents (+ admin via group nesting) |
+| `TicketAuthUiModelTest` | Logout path with `resource` param; authenticated state |
+| `TicketFormModelTest` | `agent1` → `isCanWrite` true; `ticketuser` → false |
+
+### Prior Core unit run (2026-08-25)
+
+| Metric | Value |
+| ------ | ----- |
+| Tests run | 176 |
+| Failures | 0 |
+
+---
+
+## Unit Tests — `core` (2026-08-25 — historical)
 
 ### Notable test classes
 
@@ -58,7 +79,55 @@ Includes Open→Resolved, Open→Closed, In Progress→Open, In Progress→Close
 
 ---
 
-## Integration Tests — `it.tests`
+## Integration Tests — Stretch auth (`TicketApiAuthIT`)
+
+**Status:** Validated as part of full Stretch verification (2026-08-27). Included in full `it.tests` suite with `TicketApiAuthIT` (5 tests).
+
+**Class:** `it.tests/src/main/java/com/mytickets/it/tests/TicketApiAuthIT.java`
+
+| Test | User | Expected | Result |
+| ---- | ---- | -------- | ------ |
+| Anonymous GET tickets | (none) | 401 `UNAUTHORIZED` | Pass |
+| `ticketuser` list | `ticketuser` | 200 | Pass |
+| `ticketuser` create | `ticketuser` | 403 `FORBIDDEN` | Pass |
+| `agent1` create | `agent1` | 201, `createdBy=agent1` | Pass |
+| Non-agent assignee | `agent1` | 400 `VALIDATION_ERROR` | Pass |
+
+### Manual API checks (curl on Publish)
+
+| Check | Expected | Result |
+| ----- | -------- | ------ |
+| Anonymous `GET /bin/mytickets/api/tickets` | 401 | Pass |
+| POST with client `createdBy` | 400 `VALIDATION_ERROR` | Pass |
+| `ticketuser` POST create | 403 | Pass |
+| `admin` POST without `createdBy` | `createdBy: admin` in response | Pass |
+| `agent1` page `data-can-write` | `"true"` | Pass |
+
+---
+
+## Stretch — Manual validation (2026-08-27)
+
+**Type:** Human validation (candidate)  
+**Scope:** Close remaining Stretch evidence gaps from 2026-08-26 documentation update.
+
+| Check | Result |
+| ----- | ------ |
+| Unauthenticated ticket page → Granite login redirect | Pass |
+| Successful login returns to ticket page (`resource` parameter) | Pass |
+| Authenticated `ticketuser` — read-only UI (no create/edit) | Pass |
+| Authenticated `agent1` / `admin` — create, edit, assign, status, comment | Pass |
+| Logout via `/system/sling/logout.html` | Pass |
+| Dispatcher — Granite login page reachable | Pass |
+| Dispatcher — login, ticket pages, and API through Dispatcher | Pass |
+| Full `mvn verify -Plocal -pl it.tests` suite (Core + Stretch auth ITs) | Pass |
+| Assignee dropdown lists all agents (not only current user) | Pass |
+| State-machine behaviour unchanged after auth (regression) | Pass |
+
+**Overall:** All previously documented Stretch gaps verified — **Pass**.
+
+---
+
+## Integration Tests — `it.tests` (Core — 2026-08-25)
 
 **Command:**
 
@@ -151,7 +220,7 @@ mvn verify -Plocal -pl it.tests
 | Ticket list UI on Publish | Validated | Browser check during UI/UX phase; API covered by ITs |
 | Create ticket flow | Validated | Functional testing during implementation |
 | Detail / status / comments | Validated | API IT covers backend; UI exercised manually |
-| Dispatcher E2E | **Validated (manual)** | Candidate verified Dispatcher → Publisher routing (see below) |
+| Dispatcher E2E | **Validated (manual)** | Core: 2026-08-25; Stretch auth paths: 2026-08-27 |
 | Persistence across AEM restart | **Validated (manual)** | Candidate verified ticket data survives Publish restart (see below) |
 
 ### Dispatcher E2E — manual validation
@@ -186,6 +255,23 @@ Configuration under test: `dispatcher/src/conf.dispatcher.d/filters/filters.any`
 
 **Result:** Pass — ticket data and comments survived Publish restart.
 
+### Dispatcher Stretch auth — manual validation
+
+**Type:** Human validation (candidate)  
+**Date:** 2026-08-27  
+**Prerequisites:** Stretch Dispatcher filter rules deployed; Publisher running.
+
+**Validated:**
+
+| Check | Result |
+| ----- | ------ |
+| Granite login (`/libs/granite/core/content/login.html`) reachable through Dispatcher | Pass |
+| Login → ticket page → logout flow through Dispatcher | Pass |
+| Authenticated API calls through Dispatcher (with session) | Pass |
+| Unauthenticated API returns 401 through Dispatcher | Pass |
+
+Configuration under test: `dispatcher/src/conf.dispatcher.d/filters/filters.any` rules `/0120`–`/0125` and `cache/rules.any` login/ticket deny rules.
+
 ---
 
 ## UI Automation (`ui.tests`)
@@ -198,4 +284,6 @@ Configuration under test: `dispatcher/src/conf.dispatcher.d/filters/filters.any`
 
 1. No automated visual regression tests.
 2. No screenshot archive committed to the repository.
-3. Cypress / `ui.tests` not executed (Stretch).
+3. Cypress / `ui.tests` not executed.
+
+**Stretch auth gaps (2026-08-26):** Closed by candidate manual verification on 2026-08-27 — see Stretch manual validation section above.

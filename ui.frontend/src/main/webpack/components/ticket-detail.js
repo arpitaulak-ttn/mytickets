@@ -32,7 +32,6 @@
         commentsList: '[data-cmp-hook-ticket-detail="comments-list"]',
         commentForm: '[data-cmp-hook-ticket-detail="comment-form"]',
         commentMessage: '[data-cmp-hook-ticket-detail="comment-message"]',
-        commentCreatedBy: '[data-cmp-hook-ticket-detail="comment-created-by"]',
         commentError: '[data-cmp-hook-ticket-detail="comment-error"]',
         commentSubmit: '[data-cmp-hook-ticket-detail="comment-submit"]'
     };
@@ -147,6 +146,8 @@
     function initDetail(element) {
         var ticketId = api.getQueryParam('ticketId');
         var client = new api.TicketApiClient(api.readDataAttribute(element, 'data-api-base'));
+        var canWrite = api.readDataAttribute(element, 'data-can-write') === 'true';
+        var loginPath = api.readDataAttribute(element, 'data-login-path');
         var currentStatus = '';
         var loading = element.querySelector(hooks.loading);
         var error = element.querySelector(hooks.error);
@@ -185,6 +186,9 @@
                     return ticket;
                 });
             }).catch(function (e) {
+                if (api.handleAuthApiError(e, loginPath)) {
+                    return null;
+                }
                 if (e instanceof api.TicketApiError && e.status === 404) {
                     ui.setVisible(notFound, true);
                 } else {
@@ -199,7 +203,21 @@
             });
         }
 
-        if (fieldsForm) {
+        if (fieldsForm && !canWrite) {
+            fieldsForm.querySelectorAll('input, textarea, select, button').forEach(function (field) {
+                field.disabled = true;
+            });
+            element.querySelectorAll(hooks.statusButtons).forEach(function (button) {
+                button.disabled = true;
+            });
+            if (commentForm) {
+                commentForm.querySelectorAll('input, textarea, button').forEach(function (field) {
+                    field.disabled = true;
+                });
+            }
+        }
+
+        if (fieldsForm && canWrite) {
             fieldsForm.addEventListener('submit', function (event) {
                 event.preventDefault();
                 if (!ticketId) {
@@ -222,6 +240,9 @@
                         currentStatus = updated.status;
                         setAlertMessage(element, hooks.fieldsSuccess, 'Changes saved successfully.', true);
                     }).catch(function (e) {
+                        if (api.handleAuthApiError(e, loginPath)) {
+                            return;
+                        }
                         setAlertMessage(
                             element,
                             hooks.fieldsError,
@@ -258,6 +279,9 @@
                             true
                         );
                     }).catch(function (e) {
+                        if (api.handleAuthApiError(e, loginPath)) {
+                            return;
+                        }
                         setAlertMessage(
                             element,
                             hooks.statusError,
@@ -281,26 +305,23 @@
                 setAlertMessage(element, hooks.commentError, '', false);
 
                 var messageField = element.querySelector(hooks.commentMessage);
-                var createdByField = element.querySelector(hooks.commentCreatedBy);
                 if (!messageField.value.trim()) {
                     setAlertMessage(element, hooks.commentError, 'Comment message is required.', true);
-                    return;
-                }
-                if (!createdByField.value.trim()) {
-                    setAlertMessage(element, hooks.commentError, 'Comment by is required.', true);
                     return;
                 }
 
                 ui.withSubmitGuard(commentSubmitButton, function () {
                     return client.createComment(ticketId, {
-                        message: messageField.value.trim(),
-                        createdBy: createdByField.value.trim()
+                        message: messageField.value.trim()
                     }).then(function () {
                         messageField.value = '';
                         return client.listComments(ticketId);
                     }).then(function (comments) {
                         renderComments(commentsList, comments.items);
                     }).catch(function (e) {
+                        if (api.handleAuthApiError(e, loginPath)) {
+                            return;
+                        }
                         setAlertMessage(
                             element,
                             hooks.commentError,

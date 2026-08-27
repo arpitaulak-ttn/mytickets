@@ -161,7 +161,7 @@ public class TicketsApiServlet extends SlingAllMethodsServlet {
             requireJsonBody(request);
             JsonNode body = TicketApiJsonSupport.readTree(request.getInputStream());
             CreateCommentRequest createRequest = RequestBodyParser.parseCreateComment(body);
-            Comment created = commentService.createComment(ticketId, createRequest);
+            Comment created = commentService.createComment(request.getResourceResolver(), ticketId, createRequest);
             writeJson(response, SlingHttpServletResponse.SC_CREATED, TicketResponseMapper.toCommentResponse(created));
             return;
         }
@@ -180,7 +180,7 @@ public class TicketsApiServlet extends SlingAllMethodsServlet {
         requireJsonBody(request);
         JsonNode body = TicketApiJsonSupport.readTree(request.getInputStream());
         CreateTicketRequest createRequest = RequestBodyParser.parseCreateTicket(body);
-        Ticket created = ticketService.createTicket(createRequest);
+        Ticket created = ticketService.createTicket(request.getResourceResolver(), createRequest);
         writeJson(response, SlingHttpServletResponse.SC_CREATED, TicketResponseMapper.toTicketResponse(created));
     }
 
@@ -194,7 +194,7 @@ public class TicketsApiServlet extends SlingAllMethodsServlet {
         requireJsonBody(request);
         JsonNode body = TicketApiJsonSupport.readTree(request.getInputStream());
         UpdateTicketRequest updateRequest = RequestBodyParser.parseUpdateTicket(body);
-        Ticket updated = ticketService.updateTicket(ticketId, updateRequest);
+        Ticket updated = ticketService.updateTicket(request.getResourceResolver(), ticketId, updateRequest);
         writeJson(response, SlingHttpServletResponse.SC_OK, TicketResponseMapper.toTicketResponse(updated));
     }
 

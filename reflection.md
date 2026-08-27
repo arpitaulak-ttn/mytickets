@@ -1,6 +1,6 @@
 # Reflection
 
-Honest engineering reflection on building the AEM Support Ticket Management System Core with Cursor-assisted development.
+Honest engineering reflection on building the AEM Support Ticket Management System with Cursor-assisted development.
 
 ---
 
@@ -11,89 +11,70 @@ A Publisher-centric support ticket application on AEM as a Cloud Service:
 - REST API for tickets and comments with backend validation and state machine enforcement
 - JCR persistence under `/content/mytickets/tickets/` using a dedicated service user
 - Three AEM components (`ticket-list`, `ticket-form`, `ticket-detail`) with vanilla JavaScript clientlibs
-- Dispatcher configuration for API access and short URLs
-- 176 unit tests and 28 ticket-related integration tests on Publish
+- Dispatcher configuration for API access, login paths, and short URLs
+- **Core:** 176+ unit tests and integration tests on Publish
+- **Stretch:** AEM-native authentication and group-based authorization
+
+---
+
+## Stretch — why AEM-native authentication?
+
+The assignment Stretch goal required authentication without building a parallel auth system. Options considered:
+
+| Approach | Outcome |
+| -------- | ------- |
+| Custom login page + JWT | **Rejected** — violates Stretch constraints; duplicates AEM capabilities |
+| AEM Granite login + CUG + groups | **Selected** — uses platform auth; aligns with AEMaaCS patterns |
+| Client-supplied `createdBy` | **Rejected** — impersonation risk; replaced with server-derived identity |
+
+AI helped compare options, but the **human decision** was to treat AEM session identity as the source of truth and enforce authorization on the server (`TicketApiAuthorizationFilter`), not in JavaScript alone.
 
 ---
 
 ## Where did AI help most?
 
-1. **Bootstrapping from archetype** — quickly mapping modules, OSGi patterns, and where ticket code should live.
-2. **Boilerplate generation** — servlets, repositories, HTL shells, webpack clientlibs, repoinit scripts.
-3. **Test matrices** — especially invalid status transition coverage in `TicketApiIT`.
-4. **Debugging configuration issues** — Publish URL mapping, CSRF, CSS `hidden` attribute conflicts.
-5. **Documentation updates** — keeping planning docs aligned after architectural decisions.
+1. **Bootstrapping from archetype** — module map, OSGi patterns, repoinit.
+2. **Incremental implementation** — filters, services, HTL, tests in scoped prompts.
+3. **Security scaffolding** — group model, filter ordering, exception mapping.
+4. **Debugging** — `data-can-write` boolean attribute bug, assignee dropdown ACL, login `resource` URL format.
+5. **Documentation** — keeping planning docs aligned with implementation.
 
 ---
 
-## Where did AI produce weak or wrong suggestions?
+## Where did AI need challenging?
 
-1. **Initial planning assumptions** — some paths (e.g. `/api/tickets` shorthand, TypeScript stack) did not match final implementation without human correction.
-2. **Overconfidence on “validated” UI** — AI sometimes reported success from curl/build without full browser regression; human browser checks were still required.
-3. **Risk of scope creep** — suggestions occasionally drifted toward convenience features (extra abstractions, doc rewrites) that were rejected to keep Core minimal.
-
----
-
-## How were problems caught?
-
-- **Maven test failures** — compiler/enforcer, unit tests, IT failures
-- **curl / browser inspection** — Publish URL mapping, HTML `data-*` attributes, visible alert panels
-- **Challenging recommendations** — explicit user review of Publisher-only runtime and field-update rules before coding
-- **Code review pass** — documented in `code-review-notes.md`
+1. **Identity on Publish** — initial `canWrite` relied on `ResourceResolver.getUserID()` which failed for CUG sessions; required `request.getRemoteUser()` and request-scoped binding.
+2. **Assignee listing** — session user cannot enumerate other agents; AI initially used session `UserManager` — fixed with `mytickets-service` (not `adminResourceResolver`).
+3. **Frontend as security** — AI correctly gated UI but human insisted API filter remain authoritative.
+4. **Test claims** — documentation must not claim passes without executed commands.
 
 ---
 
-## Decisions requiring human judgment
+## How server-side authorization changed the Core design
 
-| Decision | Why human judgment mattered |
-| -------- | --------------------------- |
-| Publisher as canonical runtime | Assignment topology + JCR separation |
-| Field updates on any status | Business rule choice vs locking closed tickets |
-| HTTP 409 for invalid transitions | API contract clarity |
-| Vanilla JS instead of TypeScript | Simpler stack for assessment scope |
-| UX status hints without client state machine | Balance usability vs authority |
-| UI/UX refinement without new features | Scope boundary enforcement |
+| Core assumption | Stretch change |
+| --------------- | -------------- |
+| Client sends `createdBy` | Server derives from session |
+| Anyone can call API on Publish | Filter requires group membership |
+| Assignee = any existing user | Assignee must be agent/admin |
+| No page protection | CUG on ticket pages |
 
----
-
-## Incremental prompting
-
-Breaking work into phases (baseline → domain → API → UI → dispatcher → tests → UI polish) reduced risk. Each slice had a verifiable outcome before moving on. A single “build the whole app” prompt would have hidden integration issues until late.
+The state machine and JCR structure were **unchanged** — auth wrapped existing behaviour.
 
 ---
 
-## What I learned about AEM
+## Lessons learned
 
-- Author and Publish have **separate JCR repositories** — ticket data must be validated on Publish.
-- **Resource resolver mappings** affect both link generation and inbound short URL resolution.
-- **Service users + repoinit** are essential for secure runtime data writes.
-- **CSRF** is required for browser-initiated mutations.
-- **Sling Models** are appropriate for author dialog config, not for ticket runtime data in Core.
-
----
-
-## What would I change in a real project?
-
-- Run integration tests in CI with both Author and Publish (or drop archetype Author ITs).
-- Add structured UI test suite (even smoke Playwright/Cypress) for critical flows.
-- Automate Dispatcher validation in pipeline.
-- Centralise API path constants in docs from a single source of truth.
-- Feature flags / environment config for API base paths across Author/Publish/Dispatcher.
+1. **Design auth before coding** — rejecting JWT/custom login early saved rework.
+2. **HTL boolean attributes are not JSON booleans** — explicit `"true"`/`"false"` strings required for JS.
+3. **Publish user enumeration is restricted** — service user with minimal read ACL is appropriate for assignee dropdowns.
+4. **Dispatcher is part of auth** — login URLs must be explicitly allowed.
+5. **AI proposes; human validates** — especially security boundaries and test evidence.
 
 ---
 
-## Reusable prompts
+## Gaps status (2026-08-27)
 
-Patterns that worked well (summarised — see `ai-prompts/`):
+All Stretch validation gaps from the 2026-08-26 documentation update were closed by candidate manual verification. See `test-results.md` — Stretch manual validation section.
 
-- “Inspect the repository; do not modify files yet.”
-- “Challenge this architectural recommendation before we lock it.”
-- “Implement [slice] only; run tests; report failures.”
-- “Fix [symptom] on Publish; show root cause before changing code.”
-- “Update documentation to match implementation evidence; do not invent test results.”
-
----
-
-## AI is not autonomous
-
-Cursor accelerated implementation and documentation, but **every architectural lock, test execution, and deployment was human-directed or human-verified**. AI proposals were treated as drafts until validated against builds, tests, or runtime behaviour.
+Remaining out-of-scope items: Cypress/`ui.tests`, screenshot archive, visual regression automation.

@@ -214,16 +214,56 @@ Tests should:
 
 Tests should not be added solely to increase code coverage.
 
-## Out of Scope (Core)
+## Out of Scope (remaining Stretch)
 
-* Authentication testing
-* Authorization / role-based access testing
-* User CRUD testing
 * Pagination and sorting
-* Advanced search
+* User CRUD / user-management UI
 * Multi-publisher synchronization
 * Performance / load testing
 * Cypress / full end-to-end browser automation
+
+---
+
+## Stretch — Authentication & Authorization Testing
+
+### Unit / AEM Mock (`core`)
+
+| Area | Test classes |
+| ---- | ------------ |
+| API filter | `TicketApiAuthorizationFilterTest` |
+| Request identity binding | `AuthenticatedUserRequestFilterTest` |
+| Group / assignee logic | `TicketAuthorizationServiceTest` |
+| Auth UI model | `TicketAuthUiModelTest` |
+| Model `canWrite` | `TicketFormModelTest` (agent vs ticketuser) |
+| Servlet rejection of client `createdBy` | `TicketsApiServletTest` |
+| Service auth + assignee | `TicketServiceTest`, `TicketServiceBehaviorTest`, `CommentServiceTest`, `CommentServiceBehaviorTest` |
+
+**Support:** `AuthTestSupport` mocks `UserManager` group membership and registers test `AuthenticatedUserSource`.
+
+### Integration (`it.tests`)
+
+| Class | Focus |
+| ----- | ----- |
+| `TicketApiAuthIT` | Anonymous 401; read-only user; agent create; assignee validation |
+| `TicketApiIT` (updated) | `createTicketIgnoresClientCreatedBy`, `createCommentRejectsClientCreatedBy` |
+
+Uses `CQClient` with repoinit seed users against Publish.
+
+### Manual validation (Stretch)
+
+| Scenario | Method |
+| -------- | ------ |
+| Unauthenticated API | curl without credentials |
+| Client `createdBy` rejection | curl POST with `createdBy` field |
+| Agent vs read-only user | curl with `-u user:pass` |
+| `data-can-write` in HTML | curl page as agent |
+| CUG login redirect | Browser — validated 2026-08-27 |
+| Dispatcher login path | Browser through Dispatcher — validated 2026-08-27 |
+
+### Regression
+
+* All Core state-machine ITs must continue to pass (`TicketApiIT` transition tests).
+* Core unit count increased from 176 → 187 with auth tests; no Core behaviour removed.
 
 ## Test Execution Summary
 

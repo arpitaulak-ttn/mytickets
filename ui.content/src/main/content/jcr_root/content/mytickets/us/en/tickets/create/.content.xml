@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<jcr:root xmlns:sling="http://sling.apache.org/jcr/sling/1.0" xmlns:cq="http://www.day.com/jcr/cq/1.0" xmlns:jcr="http://www.jcp.org/jcr/1.0"
+<jcr:root xmlns:sling="http://sling.apache.org/jcr/sling/1.0" xmlns:cq="http://www.day.com/jcr/cq/1.0" xmlns:jcr="http://www.jcp.org/jcr/1.0" xmlns:rep="http://www.jcp.org/jcr/rep/1.0"
     jcr:primaryType="cq:Page">
     <jcr:content
         jcr:primaryType="cq:PageContent"
         jcr:title="Create Ticket"
         cq:template="/conf/mytickets/settings/wcm/templates/page-content"
+        cq:cugEnabled="{Boolean}true"
         sling:resourceType="mytickets/components/page">
+        <rep:cugPolicy
+            jcr:primaryType="nt:unstructured"
+            jcr:mixinTypes="[rep:CugMixin]"
+            rep:principalNames="[mytickets-users]"/>
         <root
             jcr:primaryType="nt:unstructured"
             sling:resourceType="mytickets/components/container"
@@ -23,7 +28,6 @@
                     apiBasePath="/bin/mytickets/api/tickets"
                     listPagePath="/content/mytickets/us/en/tickets"
                     detailPagePath="/content/mytickets/us/en/tickets/detail"
-                    defaultCreatedBy="admin"
                     successRedirectTarget="detail">
                     <cq:responsive jcr:primaryType="nt:unstructured">
                         <default

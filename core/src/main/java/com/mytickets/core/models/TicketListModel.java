@@ -27,10 +27,13 @@ import org.apache.sling.models.annotations.injectorspecific.SlingObject;
 import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.apache.sling.settings.SlingSettingsService;
 
+import com.mytickets.core.security.TicketAuthorizationService;
+import com.mytickets.core.security.TicketSecurityConstants;
+
 /**
  * Author configuration for the ticket list component. Does not load ticket data.
  */
-@Model(adaptables = Resource.class, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = {Resource.class, SlingHttpServletRequest.class}, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class TicketListModel {
 
     @ValueMapValue
@@ -59,6 +62,9 @@ public class TicketListModel {
     @OSGiService
     private SlingSettingsService slingSettings;
 
+    @OSGiService
+    private TicketAuthorizationService authorizationService;
+
     public String getApiBasePath() {
         return StringUtils.defaultIfBlank(apiBasePath, TicketUiConstants.DEFAULT_API_BASE_PATH);
     }
@@ -77,5 +83,20 @@ public class TicketListModel {
 
     public String getEmptyMessage() {
         return emptyMessage;
+    }
+
+    public boolean isCanWrite() {
+        return authorizationService != null && authorizationService.canWrite(resourceResolver, getCurrentUserId());
+    }
+
+    public String getCurrentUserId() {
+        if (request != null && StringUtils.isNotBlank(request.getRemoteUser())) {
+            return request.getRemoteUser();
+        }
+        return resourceResolver == null ? "" : StringUtils.defaultString(resourceResolver.getUserID());
+    }
+
+    public String getLoginPath() {
+        return TicketSecurityConstants.GRANITE_LOGIN_PATH;
     }
 }

@@ -5,9 +5,18 @@
         "set properties on /content/dam/mytickets/jcr:content\n  set cq:conf{String} to /conf/mytickets\n  set jcr:title{String} to \"My Ticket System\"\nend",
         "create service user mytickets-service with forced path system/cq:services/mytickets",
         "ensure nodes (sling:Folder) /content/mytickets/tickets",
-        "ensure principal ACL for mytickets-service\n  allow jcr:all on /content/mytickets/tickets\n  allow jcr:read on /home/users\nend",
+        "ensure principal ACL for mytickets-service\n  allow jcr:all on /content/mytickets/tickets\n  allow jcr:read on /home/users\n  allow jcr:read on /home/groups\nend",
+        "create group mytickets-users",
+        "create group mytickets-agents",
+        "create group mytickets-admins",
+        "add mytickets-agents to group mytickets-users",
+        "add mytickets-admins to group mytickets-agents",
         "create user agent1 with password agent1",
         "create user agent2 with password agent2",
-        "create user agent3 with password agent3"
+        "create user agent3 with password agent3",
+        "create user ticketuser with password ticketuser",
+        "add agent1,agent2,agent3 to group mytickets-agents",
+        "add ticketuser to group mytickets-users",
+        "add admin to group mytickets-admins"
     ]
 }

@@ -1,5 +1,42 @@
 # UI Flow
 
+## Stretch — Authentication Entry Flow
+
+```text
+User
+  ↓
+Ticket Page (CUG-protected)
+  ↓
+Authenticated?
+  ├── No → AEM Granite Login (/libs/granite/core/content/login.html?resource=<page>)
+  │          ↓
+  │       Return to Ticket Page
+  │
+  └── Yes
+        ↓
+    In mytickets-users?
+      ├── No → Access Denied (CUG)
+      └── Yes → Ticket Application
+                ↓
+            Agent/Admin? (for mutations)
+              ├── No → Read-only UI (list/view; API mutations → 403)
+              └── Yes → Full write UI (create/edit/assign/status/comment)
+```
+
+**Authorization enforcement points:**
+
+| Layer | Mechanism |
+| ----- | --------- |
+| Page access | AEM CUG (`mytickets-users`) |
+| API read | `TicketApiAuthorizationFilter` → `requireTicketUser()` |
+| API write | `TicketApiAuthorizationFilter` → `requireAgent()` |
+| `createdBy` | `TicketService` / `CommentService` derive from session |
+| UI write controls | `data-can-write` (UX only; not a security boundary) |
+
+**Logout:** **Log out** link in component header → `/system/sling/logout.html?resource=<current-page>`.
+
+---
+
 ## Overview
 
 The Core UI is an internal support-ticket interface on **Publisher**, focused on fast ticket management.
@@ -13,11 +50,11 @@ The Core UI is an internal support-ticket interface on **Publisher**, focused on
 | JavaScript / CSS | Webpack + JavaScript + SCSS in `ui.frontend` → clientlibs |
 | API calls | `fetch()` to `/bin/mytickets/api/tickets` on Publish |
 
-There is no user lookup API. The UI uses documented seed user IDs for `createdBy` and `assignedTo` fields.
+There is no user lookup API. Assignee dropdown options are populated server-side from `mytickets-agents` group members (Stretch).
 
 ### Entry Point
 
-User navigates to the ticket management page on Publish (e.g. `/content/mytickets/us/en/tickets.html` or the publish short URL equivalent).
+User navigates to the ticket management page on Publish. Unauthenticated users are redirected to Granite login by CUG. After login, AEM returns to the `resource` page.
 
 ### Primary Screens
 
@@ -126,12 +163,19 @@ User selects "Create Ticket".
 * title (required)
 * description (required)
 * priority (required: LOW, MEDIUM, HIGH, CRITICAL)
-* assignee (optional — AEM user ID from documented seed users)
-* createdBy (AEM user ID — from documented seed users)
+* assignee (optional — dropdown of agent users; visible when `canWrite`)
 
-### Validation
+**Stretch:** `createdBy` is not a form field — server sets it from authenticated user.
 
-Frontend validates required fields before submission. Backend is authoritative.
+### Authorization
+
+* Create form and submit button enabled only when `data-can-write="true"` (agent/admin).
+* API `POST` independently requires agent/admin group membership.
+
+### API Error Handling (Stretch)
+
+* HTTP `401` → redirect to Granite login with current page as `resource`.
+* HTTP `403` → display error message (authenticated but not authorized).
 
 ### API
 
@@ -321,10 +365,16 @@ The backend is the source of truth.
 * Do not hide important API failures.
 * Target Publish for all API calls and manual testing.
 
-## Out of Scope (Core)
+## Out of Scope
 
-* Authentication / login UI
-* Role-based UI restrictions
-* User lookup / picker API
 * Pagination and sorting controls
+* User lookup / picker API beyond agent group membership
 * Cypress / automated UI tests
+
+## Implemented in Stretch (not in original Core scope)
+
+* AEM native authentication (Granite login + CUG)
+* Group-based authorization and protected API filter
+* Server-derived `createdBy`
+* Logout button
+* Frontend auth-aware UX (`data-can-write`, 401 redirect)

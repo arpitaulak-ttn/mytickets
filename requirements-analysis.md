@@ -53,13 +53,14 @@ The following decisions are locked for Core implementation:
 | Ticket JCR root | `/content/mytickets/tickets/` |
 | API base path | `/bin/mytickets/api/tickets` (path-bound Sling servlets) |
 | Repository access | Service user via repoinit + service-user mapper |
-| User validation | `UserManager` existence check for `createdBy` / `assignedTo` |
-| Authentication | Not in Core |
+| User validation | `UserManager` existence check; **Stretch:** agent/admin group for `assignedTo` |
+| Authentication | **Stretch:** AEM session + groups (`mytickets-users`, `mytickets-agents`, `mytickets-admins`) |
+| `createdBy` | **Stretch:** server-derived from authenticated user |
 | `assignedTo` on create | Optional; validated when provided |
 | Field updates | Allowed regardless of ticket status |
 | Status changes | Only via `POST /bin/mytickets/api/tickets/{id}/status` and state machine |
 | Search | JCR-SQL2 `LIKE` on title/description (case-insensitive) |
-| Dispatcher | Allow `/bin/mytickets/api/tickets*`; do not cache dynamic API responses |
+| Dispatcher | Allow ticket API + login/logout paths; do not cache dynamic API/ticket/login responses |
 
 ### Technical Baseline (Validated)
 
@@ -244,8 +245,8 @@ The solution must:
 2. The AEM archetype project provides the required build and deployment structure.
 3. AEM OOTB/local users represent application users; seed users are created manually before testing.
 4. User-management UI is outside Core scope.
-5. Authentication and role-based authorization are outside Core scope.
-6. `createdBy` and `assignedTo` are client-supplied; the backend validates existence only, not caller identity.
+5. Authentication and role-based authorization implemented in Stretch (AEM native).
+6. ~~`createdBy` and `assignedTo` are client-supplied~~ → **Stretch:** `createdBy` server-derived; `assignedTo` client-supplied but validated.
 7. `assignedTo` is optional on ticket creation.
 8. Field updates are permitted regardless of ticket status; only status transitions are restricted.
 9. Ticket data does not need to be synchronized between multiple publishers.
@@ -305,11 +306,11 @@ The solution must:
 
 ## Core Scope Boundaries
 
-The following are intentionally outside Core:
+The following are intentionally outside Core (some implemented in Stretch):
 
 * User-management UI
-* Authentication implementation
-* Role-based authorization
+* ~~Authentication implementation~~ → **Implemented in Stretch**
+* ~~Role-based authorization~~ → **Implemented in Stretch (group-based)**
 * User lookup API
 * Pagination
 * Sorting
@@ -319,4 +320,40 @@ The following are intentionally outside Core:
 * Cypress / full UI automation
 * Multi-publisher data synchronization
 
-These may be considered for Stretch only after all Core acceptance criteria are complete.
+These may be considered for future Stretch only after Core and auth Stretch are complete:
+
+* Pagination
+* Sorting
+* Priority/assignee filtering beyond current dropdown
+* OpenAPI/Swagger
+* Custom Oak indexes (unless runtime requires them)
+* Cypress / full UI automation
+* Multi-publisher data synchronization
+
+---
+
+## Stretch — Authentication & Authorization (Implemented)
+
+### Approach
+
+* **AEM native authentication** — Granite login (`/libs/granite/core/content/login.html`); no custom login page, no JWT, no app-managed passwords.
+* **Page protection** — Closed User Group on ticket pages; principal `mytickets-users`.
+* **API protection** — `TicketApiAuthorizationFilter` on `/bin/mytickets/api/tickets*`.
+* **Groups** — `mytickets-users` ⊃ `mytickets-agents` ⊃ `mytickets-admins` (repoinit nesting).
+* **Identity** — `createdBy` server-derived; client cannot impersonate.
+* **Assignment** — optional `assignedTo`; must exist and be agent/admin; assignee list via `mytickets-service`.
+* **Not used** — `adminResourceResolver`, anonymous write, client-controlled roles.
+
+### Rejected alternatives
+
+* Custom login page / SPA auth
+* JWT / OAuth application tokens
+* Client-supplied `createdBy`
+* Frontend-only authorization
+
+### Updated assumptions (Stretch)
+
+15. Authentication uses AEM session; backend authorization is authoritative.
+16. `createdBy` is server-derived from `request.getRemoteUser()` / session identity.
+17. `assignedTo` is validated for existence and agent/admin group membership.
+18. Service user `mytickets-service` reads user/group data for assignee options only (not end-user impersonation).

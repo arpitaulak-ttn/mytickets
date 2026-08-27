@@ -16,20 +16,26 @@
 <section class="cmp-ticket-app cmp-ticket-list"
          data-cmp-is="ticket-list"
          data-sly-use.model="com.mytickets.core.models.TicketListModel"
-         data-api-base="${model.apiBasePath}"
-         data-detail-page="${model.detailPagePath}"
-         data-create-page="${model.createPagePath}"
-         data-empty-message="${model.emptyMessage}">
+     data-api-base="${model.apiBasePath}"
+     data-detail-page="${model.detailPagePath}"
+     data-create-page="${model.createPagePath}"
+     data-can-write="${model.canWrite ? 'true' : 'false'}"
+     data-login-path="${model.loginPath}"
+     data-empty-message="${model.emptyMessage}">
     <header class="cmp-ticket-app__header">
         <div class="cmp-ticket-app__header-text">
             <h1 class="cmp-ticket-app__title">${model.resultsHeading}</h1>
             <p class="cmp-ticket-app__subtitle">Browse, search, and manage support tickets in one place.</p>
         </div>
-        <div class="cmp-ticket-app__header-actions">
-            <a data-sly-test="${model.createPagePath}"
+        <div class="cmp-ticket-app__header-actions"
+             data-sly-use.auth="com.mytickets.core.models.TicketAuthUiModel"
+             data-sly-use.authTemplate="mytickets/components/ticket-auth-actions/ticket-auth-actions.html">
+            <span class="cmp-ticket-app__user-label" data-sly-test="${auth.authenticated}">${auth.currentUserId}</span>
+            <a data-sly-test="${model.createPagePath && model.canWrite}"
                class="cmp-ticket-app__button cmp-ticket-app__button--primary"
                data-cmp-hook-ticket-list="create-link"
                href="${model.createPagePath}">Create ticket</a>
+            <sly data-sly-call="${authTemplate.logout @ auth=auth}"></sly>
         </div>
     </header>
 

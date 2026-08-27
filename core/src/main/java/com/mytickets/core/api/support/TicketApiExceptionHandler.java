@@ -25,8 +25,10 @@ import org.slf4j.LoggerFactory;
 
 import com.mytickets.core.api.TicketApiConstants;
 import com.mytickets.core.api.dto.ErrorResponse;
+import com.mytickets.core.domain.ForbiddenException;
 import com.mytickets.core.domain.InvalidStatusTransitionException;
 import com.mytickets.core.domain.TicketNotFoundException;
+import com.mytickets.core.domain.UnauthorizedException;
 import com.mytickets.core.domain.UserNotFoundException;
 import com.mytickets.core.domain.ValidationException;
 
@@ -42,6 +44,16 @@ public final class TicketApiExceptionHandler {
     }
 
     public static void handle(SlingHttpServletResponse response, Exception exception) throws IOException {
+        if (exception instanceof UnauthorizedException) {
+            writeError(response, SlingHttpServletResponse.SC_UNAUTHORIZED,
+                    UnauthorizedException.ERROR_CODE, exception.getMessage());
+            return;
+        }
+        if (exception instanceof ForbiddenException) {
+            writeError(response, SlingHttpServletResponse.SC_FORBIDDEN,
+                    ForbiddenException.ERROR_CODE, exception.getMessage());
+            return;
+        }
         if (exception instanceof UserNotFoundException) {
             writeError(response, SlingHttpServletResponse.SC_NOT_FOUND,
                     UserNotFoundException.ERROR_CODE, exception.getMessage());

@@ -23,14 +23,12 @@ public final class CreateTicketRequest {
     private final String title;
     private final String description;
     private final String priority;
-    private final String createdBy;
     private final String assignedTo;
 
-    public CreateTicketRequest(String title, String description, String priority, String createdBy, String assignedTo) {
+    public CreateTicketRequest(String title, String description, String priority, String assignedTo) {
         this.title = title;
         this.description = description;
         this.priority = priority;
-        this.createdBy = createdBy;
         this.assignedTo = assignedTo;
     }
 
@@ -44,10 +42,6 @@ public final class CreateTicketRequest {
 
     public String getPriority() {
         return priority;
-    }
-
-    public String getCreatedBy() {
-        return createdBy;
     }
 
     public String getAssignedTo() {

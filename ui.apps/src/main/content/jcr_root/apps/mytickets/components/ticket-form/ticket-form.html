@@ -20,13 +20,21 @@
      data-api-base="${model.apiBasePath}"
      data-list-page="${model.listPagePath}"
      data-detail-page="${model.detailPagePath}"
-     data-redirect-target="${model.successRedirectTarget}">
+     data-redirect-target="${model.successRedirectTarget}"
+     data-can-write="${model.canWrite ? 'true' : 'false'}"
+     data-login-path="${model.loginPath}">
     <header class="cmp-ticket-app__header">
         <div class="cmp-ticket-app__header-text">
             <h1 class="cmp-ticket-app__title" data-cmp-hook-ticket-form="title-heading">Create ticket</h1>
             <p class="cmp-ticket-app__subtitle" data-cmp-hook-ticket-form="subtitle">
                 Submit a new support request. Required fields are marked with an asterisk.
             </p>
+        </div>
+        <div class="cmp-ticket-app__header-actions"
+             data-sly-use.auth="com.mytickets.core.models.TicketAuthUiModel"
+             data-sly-use.authTemplate="mytickets/components/ticket-auth-actions/ticket-auth-actions.html">
+            <span class="cmp-ticket-app__user-label" data-sly-test="${auth.authenticated}">${auth.currentUserId}</span>
+            <sly data-sly-call="${authTemplate.logout @ auth=auth}"></sly>
         </div>
     </header>
 
@@ -121,26 +129,6 @@
                             value="${option.userId}">${option.label}</option>
                 </select>
             </div>
-        </div>
-
-        <div class="cmp-ticket-app__field"
-             data-cmp-hook-ticket-form="createdBy-field">
-            <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
-                   for="${resource.path @ context='attribute'}_createdBy">Created by</label>
-            <input class="cmp-ticket-app__input"
-                   id="${resource.path @ context='attribute'}_createdBy"
-                   name="createdBy"
-                   type="text"
-                   required
-                   placeholder="Your user ID (e.g. admin)"
-                   value="${model.defaultCreatedBy}"
-                   data-cmp-hook-ticket-form="createdBy"
-                   aria-describedby="${resource.path @ context='attribute'}_createdBy_error"/>
-            <p class="cmp-ticket-app__hint">Use a valid AEM user ID from the seed accounts.</p>
-            <p class="cmp-ticket-app__field-error"
-               id="${resource.path @ context='attribute'}_createdBy_error"
-               data-cmp-hook-field-error
-               hidden></p>
         </div>
 
         <div class="cmp-ticket-app__actions">

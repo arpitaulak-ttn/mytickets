@@ -24,24 +24,35 @@ Ticket             Comment
 
 ## User
 
-Users are AEM users referenced by API `createdBy` and `assignedTo` fields. There is no user-management UI in Core.
+Users are AEM users referenced by API `createdBy` and `assignedTo` fields. There is no user-management UI.
 
-Test users `agent1`, `agent2`, and `agent3` are created via repoinit in `ui.config` (local/dev). `admin` exists OOTB.
+**Stretch:** `createdBy` is set server-side from the authenticated session user. `assignedTo` is client-supplied but validated for existence and agent/admin group membership.
+
+Test users are created via repoinit in `ui.config` (local/dev). `admin` exists OOTB and is added to `mytickets-admins`.
 
 ### Logical Fields
 
 | Field | Type   | Required | Core Usage |
 | ----- | ------ | -------- | ---------- |
 | id    | String | Yes      | API `createdBy` / `assignedTo` values |
-| name  | String | Yes      | Not exposed via API in Core |
-| email | String | Yes      | Not exposed via API in Core |
-| role  | String | Yes      | Not validated or enforced in Core |
+| name  | String | Yes      | Not exposed via API |
+| email | String | Yes      | Not exposed via API |
+| role  | String | Yes      | **Stretch:** enforced via AEM groups (`mytickets-users`, `mytickets-agents`, `mytickets-admins`) |
+
+### Application groups (Stretch)
+
+| Group | Nested in | Capabilities |
+| ----- | --------- | ------------ |
+| `mytickets-users` | — | CUG page access; read API |
+| `mytickets-agents` | `mytickets-users` | Create/update tickets, assign, comment, status changes |
+| `mytickets-admins` | `mytickets-agents` | Same write capabilities as agents |
 
 ### User Validation
 
-* Backend validates that `createdBy` and `assignedTo` (when provided) reference existing AEM users via `UserManager`.
-* Validation checks existence only — not caller identity (no authentication in Core).
-* Seed users (`admin`, `agent1`, `agent2`, `agent3`) are created via repoinit or exist OOTB — see README.
+* Backend validates that `assignedTo` (when provided) references an existing AEM user via `UserManager`.
+* **Stretch:** `assignedTo` must also be in `mytickets-agents` or `mytickets-admins` (`TicketAuthorizationService.validateAssignee`).
+* **Stretch:** `createdBy` is not client-supplied; persistence layer still validates the server-derived user ID exists.
+* Assignee options for UI dropdown are loaded via `mytickets-service` reading `/home/users` and `/home/groups` (not the end-user session).
 
 ## Ticket
 
@@ -54,8 +65,8 @@ Test users `agent1`, `agent2`, and `agent3` are created via repoinit in `ui.conf
 | description | String      | Yes      | |
 | priority    | String/Enum | Yes      | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
 | status      | String/Enum | Yes      | Backend-controlled; initial value `Open` |
-| assignedTo  | String      | No       | AEM user ID; optional on create |
-| createdBy   | String      | Yes      | AEM user ID |
+| assignedTo  | String      | No       | AEM user ID; optional on create; must be agent/admin when set (Stretch) |
+| createdBy   | String      | Yes      | AEM user ID; **server-derived from authenticated session** (Stretch) |
 | createdAt   | Date/Time   | Yes      | Server-assigned (ISO 8601) |
 | updatedAt   | Date/Time   | Yes      | Server-assigned; updated on any ticket change |
 

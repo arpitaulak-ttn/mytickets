@@ -40,22 +40,24 @@
         titleCell.textContent = ticket.title;
 
         row.appendChild(createCell('ID',
-            '<span class="cmp-ticket-list__ticket-id">' + ui.escapeHtml(ticket.id) + '</span>'));
+            '<span class="cmp-ticket-list__ticket-id" title="' + ui.escapeHtml(ticket.id) + '">'
+            + ui.escapeHtml(api.formatTicketId(ticket.id)) + '</span>'));
         row.appendChild(createCell('Title', titleCell));
         row.appendChild(createCell('Status',
             ui.createBadge(ticket.status, ui.statusBadgeModifier(ticket.status))));
         row.appendChild(createCell('Priority',
             ui.createBadge(ticket.priority, ui.priorityBadgeModifier(ticket.priority))));
-        row.appendChild(createCell('Assignee', ui.escapeHtml(ticket.assignedTo || 'Unassigned')));
+        row.appendChild(createCell('Assignee',
+            '<span class="cmp-ticket-list__assignee">' + ui.escapeHtml(ticket.assignedTo || 'Unassigned') + '</span>'));
 
         var created = document.createElement('span');
         created.className = 'cmp-ticket-list__date';
-        created.textContent = api.formatDate(ticket.createdAt);
+        created.textContent = api.formatDateShort(ticket.createdAt);
         row.appendChild(createCell('Created', created));
 
         var updated = document.createElement('span');
         updated.className = 'cmp-ticket-list__date';
-        updated.textContent = api.formatDate(ticket.updatedAt);
+        updated.textContent = api.formatDateShort(ticket.updatedAt);
         row.appendChild(createCell('Updated', updated));
 
         var actionCell = document.createElement('td');
@@ -145,6 +147,8 @@
         var resultSummary = element.querySelector(hooks.resultSummary);
         var retry = element.querySelector(hooks.retry);
 
+        var loginPath = api.readDataAttribute(element, 'data-login-path');
+
         function loadTickets() {
             var query = searchInput && searchInput.value.trim() ? searchInput.value.trim() : '';
             var status = statusFilter && statusFilter.value ? statusFilter.value : '';
@@ -178,6 +182,9 @@
                 updateResultSummary(resultSummary, response.items.length, hasFilters);
                 ui.setVisible(results, true);
             }).catch(function (e) {
+                if (api.handleAuthApiError(e, loginPath)) {
+                    return;
+                }
                 if (errorMessage) {
                     errorMessage.textContent = ui.formatApiError(e, 'Failed to load tickets.');
                 }

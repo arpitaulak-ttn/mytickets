@@ -113,3 +113,20 @@ Start Author; re-run `mvn verify -Plocal -pl it.tests`; document manual Dispatch
 ### Validation
 
 See `ai-prompts/testing.md` — full IT suite and manual validation sessions.
+
+---
+
+## Session: Stretch — Auth debugging (summary)
+
+**Prompt summary reconstructed from available development history.**
+
+### Issues documented
+
+- `data-can-write` boolean attribute → fields disabled for agents (`debugging-notes.md` Episode 7)
+- Login `resource` full URL vs pathname (Episode 8)
+- Assignee dropdown session ACL (Episode 9)
+- Dispatcher login blocked (Episode 10)
+
+### Validation
+
+Fixes applied in implementation session; see `debugging-notes.md`.

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.settings.SlingSettingsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 import org.osgi.framework.Constants;
 
+import com.mytickets.core.security.TicketSecurityConstants;
 import com.mytickets.core.testcontext.AppAemContext;
+import com.mytickets.core.testcontext.AuthTestSupport;
+import com.mytickets.core.testcontext.RepositoryTestSupport;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
 import io.wcm.testing.mock.aem.junit5.AemContextExtension;
@@ -40,45 +44,82 @@ class TicketFormModelTest {
     private final AemContext context = AppAemContext.newAemContext();
 
     @BeforeEach
-    void registerAuthorRunMode() {
+    void setUp() throws Exception {
         SlingSettingsService settings = Mockito.mock(SlingSettingsService.class);
         Mockito.when(settings.getRunModes()).thenReturn(Set.of("author"));
         context.registerService(
                 SlingSettingsService.class,
                 settings,
                 Map.of(Constants.SERVICE_RANKING, Integer.MAX_VALUE));
+        RepositoryTestSupport.registerKnownUsers(context, "admin", "agent1", "agent2", "agent3", "ticketuser");
+        context.registerService(com.mytickets.core.services.UserValidationService.class,
+                new com.mytickets.core.services.UserValidationService());
+        AuthTestSupport.registerAuthorization(context);
+    }
+
+    private TicketFormModel adaptModel(String resourcePath) throws Exception {
+        AuthTestSupport.loginAs(context, "admin");
+        Resource resource = context.resourceResolver().getResource(resourcePath);
+        context.requestPathInfo().setResourcePath(resourcePath);
+        context.request().setResource(resource);
+        return resource.adaptTo(TicketFormModel.class);
     }
 
     @Test
-    void exposesFormConfiguration() {
-        context.create().resource("/content/mytickets/create",
-                "sling:resourceType", "mytickets/components/ticket-form",
-                "listPagePath", "/content/mytickets/us/en/tickets",
-                "detailPagePath", "/content/mytickets/us/en/tickets/detail",
-                "defaultCreatedBy", "agent1",
-                "successRedirectTarget", "list");
-
-        TicketFormModel model = context.resourceResolver()
-                .getResource("/content/mytickets/create")
-                .adaptTo(TicketFormModel.class);
+    void exposesFormConfiguration() throws Exception {
+        TicketFormModel model = adaptModel("/content/mytickets/create",
+                Map.of(
+                        "sling:resourceType", "mytickets/components/ticket-form",
+                        "listPagePath", "/content/mytickets/us/en/tickets",
+                        "detailPagePath", "/content/mytickets/us/en/tickets/detail",
+                        "successRedirectTarget", "list"));
 
         assertEquals("/content/mytickets/us/en/tickets.html", model.getListPagePath());
         assertEquals("/content/mytickets/us/en/tickets/detail.html", model.getDetailPagePath());
-        assertEquals("agent1", model.getDefaultCreatedBy());
         assertFalse(model.isRedirectToDetail());
-        assertEquals(3, model.getAssigneeOptions().size());
+        assertEquals(TicketSecurityConstants.GRANITE_LOGIN_PATH, model.getLoginPath());
     }
 
     @Test
-    void defaultsRedirectToDetail() {
-        context.create().resource("/content/mytickets/create-default",
-                "sling:resourceType", "mytickets/components/ticket-form");
+    void agentCanWrite() throws Exception {
+        context.create().resource("/content/mytickets/create-agent",
+                Map.of("sling:resourceType", "mytickets/components/ticket-form"));
 
-        TicketFormModel model = context.resourceResolver()
-                .getResource("/content/mytickets/create-default")
-                .adaptTo(TicketFormModel.class);
+        AuthTestSupport.loginAs(context, "agent1");
+        Resource resource = context.resourceResolver().getResource("/content/mytickets/create-agent");
+        context.request().setResource(resource);
+        context.requestPathInfo().setResourcePath("/content/mytickets/create-agent");
+
+        TicketFormModel model = context.request().adaptTo(TicketFormModel.class);
+
+        assertTrue(model.isCanWrite());
+    }
+
+    @Test
+    void ticketUserCannotWrite() throws Exception {
+        context.create().resource("/content/mytickets/create-user",
+                Map.of("sling:resourceType", "mytickets/components/ticket-form"));
+
+        AuthTestSupport.loginAs(context, "ticketuser");
+        Resource resource = context.resourceResolver().getResource("/content/mytickets/create-user");
+        context.request().setResource(resource);
+        context.requestPathInfo().setResourcePath("/content/mytickets/create-user");
+
+        TicketFormModel model = context.request().adaptTo(TicketFormModel.class);
+
+        assertFalse(model.isCanWrite());
+    }
+
+    @Test
+    void defaultsRedirectToDetail() throws Exception {
+        TicketFormModel model = adaptModel("/content/mytickets/create-default",
+                Map.of("sling:resourceType", "mytickets/components/ticket-form"));
 
         assertTrue(model.isRedirectToDetail());
-        assertEquals("admin", model.getDefaultCreatedBy());
+    }
+
+    private TicketFormModel adaptModel(String path, Map<String, Object> properties) throws Exception {
+        context.create().resource(path, properties);
+        return adaptModel(path);
     }
 }

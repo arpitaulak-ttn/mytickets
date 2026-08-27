@@ -29,8 +29,22 @@ Typical sequence:
 9. Integration tests on Publish
 10. UI/UX refinement (scoped)
 11. Documentation / evidence pack
+12. **Stretch:** Auth architecture → implementation → security review → doc update
 
 Each step ended with **Maven or curl validation** before continuing.
+
+---
+
+## Stretch — Authentication workflow
+
+1. **Architecture first** — explicit prompt to use AEM native auth; reject JWT/custom login before coding.
+2. **Challenge AI** — user questioned Publisher session identity, assignee listing, frontend vs API security.
+3. **Incremental delivery** — repoinit → filter → services → HTL/JS → dispatcher rules.
+4. **Security testing** — filter tests, auth IT, curl impersonation attempts.
+5. **Post-ship fixes** — `data-can-write` HTL string, login pathname, service user for groups.
+6. **Documentation pass** — repo as source of truth; honest test evidence gaps.
+
+**Engineering principle recorded:** AI proposed options; human selected AEM-native approach.
 
 ---
 
@@ -129,6 +143,15 @@ Mark reconstructed prompts as **summary** when exact text unavailable.
 | Repo files over pasted blobs | Cursor reads on demand |
 | Document decisions once | Avoid re-explaining architecture each session |
 | Defer Stretch features | Prevents scope creep and wasted iterations |
+
+---
+
+## Security prompts (Stretch)
+
+- "Implement AEM-native authentication — no custom login, no JWT."
+- "Can a client impersonate another user via createdBy?"
+- "Use service user for assignee listing — not adminResourceResolver."
+- "Backend authorization must be authoritative; frontend is UX only."
 
 ---
 

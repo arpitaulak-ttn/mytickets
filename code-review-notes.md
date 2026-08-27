@@ -38,15 +38,15 @@ Review areas: Java/AEM practices, state machine, persistence, services, API, fro
 | **Fix** | `mytickets-service` user, ACL on `/content/mytickets/tickets`, `ServiceResourceResolverProvider` |
 | **Validation** | Repository tests; successful persistence on Publish |
 
-### CR-04 — UserManager validation without authentication
+### CR-04 — UserManager validation (Core → superseded by Stretch)
 
 | | |
 | - | - |
-| **Severity** | Medium |
-| **Finding** | `createdBy`/`assignedTo` are client-supplied; must validate existence only. |
-| **Decision** | Accept for Core; document as known limitation (no caller identity verification). |
-| **Fix** | `UserValidationService` |
-| **Validation** | `UserValidationServiceTest`, `TicketApiIT.createTicketRejectsUnknownUser` |
+| **Severity** | Medium (Core) |
+| **Finding** | `createdBy`/`assignedTo` were client-supplied; only existence validated. |
+| **Decision (Core)** | Document as limitation. |
+| **Stretch resolution** | `createdBy` server-derived; `assignedTo` validated for agent/admin groups; API filter enforces caller authorization. |
+| **Validation** | `TicketApiAuthorizationFilterTest`, `TicketApiAuthIT`, `TicketsApiServletTest` |
 
 ### CR-05 — Dispatcher must allow mutating API methods
 
@@ -101,7 +101,7 @@ Review areas: Java/AEM practices, state machine, persistence, services, API, fro
 | Suggestion | Reason rejected |
 | ---------- | ---------------- |
 | SPA / React frontend | Out of scope; AEM component architecture required |
-| Authentication / RBAC | Core exclusion |
+| Authentication / RBAC | Was Core exclusion; **implemented in Stretch** (AEM native) |
 | Client-side state machine | Backend must remain authoritative |
 | Reject field edits on Closed/Cancelled tickets | Human decision: field updates allowed on any status |
 | Pagination and sorting | Core exclusion |
@@ -118,3 +118,62 @@ Review areas: Java/AEM practices, state machine, persistence, services, API, fro
 - Documentation now aligned to actual API base path
 
 See `review-fixes.md` for applied fixes.
+
+---
+
+## Stretch — Authentication & Authorization Review
+
+### Security questions
+
+| Question | Finding |
+| -------- | ------- |
+| Can a client impersonate another user via `createdBy`? | **No** — `RequestBodyParser` rejects client `createdBy`; services derive from session. |
+| Can a user bypass frontend restrictions via API? | **No** — `TicketApiAuthorizationFilter` runs before servlet; group checks authoritative. |
+| Can an unauthenticated user write ticket data? | **No** — POST/PATCH require authenticated agent/admin; anonymous GET returns 401. |
+| Can a user outside ticket groups access the app? | **No** — CUG blocks pages; API returns 403 without `mytickets-users`. |
+| Does the app use admin privileges for tickets? | **No** — `mytickets-service` only; not `adminResourceResolver`. |
+
+### CR-10 — Backend authorization must be authoritative
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Frontend `canWrite` must not be sole security control. |
+| **Decision** | Accept `TicketApiAuthorizationFilter` + `TicketAuthorizationService` as authoritative; UI is UX only. |
+| **Validation** | `TicketApiAuthorizationFilterTest`, direct curl with `ticketuser` |
+
+### CR-11 — Session identity on Publish pages
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | `ResourceResolver.getUserID()` may not reflect CUG session user for HTL `canWrite`. |
+| **Decision** | `AuthenticatedUserRequestFilter` + explicit `getCurrentUserId()` from `request.getRemoteUser()` in models. |
+| **Validation** | `AuthenticatedUserRequestFilterTest`, `TicketFormModelTest` |
+
+### CR-12 — Assignee enumeration via service user
+
+| | |
+| - | - |
+| **Severity** | Medium |
+| **Finding** | End-user session cannot list other agents for dropdown. |
+| **Decision** | Use `mytickets-service` with read ACL on `/home/users` and `/home/groups` for assignee options only. |
+| **Validation** | `TicketAuthorizationServiceTest` |
+
+### CR-13 — Dispatcher login/logout paths
+
+| | |
+| - | - |
+| **Severity** | High |
+| **Finding** | Default Dispatcher deny blocks Granite login. |
+| **Decision** | Explicit allow rules for login and logout URLs. |
+| **Validation** | Config review; live Dispatcher Stretch auth validated 2026-08-27 (`test-results.md`) |
+
+### Rejected (Stretch)
+
+| Suggestion | Reason |
+| ---------- | ------ |
+| Custom JWT login | Assignment requires AEM native auth |
+| Custom login page | Same |
+| `adminResourceResolver` for user listing | Security constraint |
+| Frontend-only RBAC | Backend filter required |

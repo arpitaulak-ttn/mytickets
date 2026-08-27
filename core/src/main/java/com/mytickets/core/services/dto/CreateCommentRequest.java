@@ -21,18 +21,12 @@ package com.mytickets.core.services.dto;
 public final class CreateCommentRequest {
 
     private final String message;
-    private final String createdBy;
 
-    public CreateCommentRequest(String message, String createdBy) {
+    public CreateCommentRequest(String message) {
         this.message = message;
-        this.createdBy = createdBy;
     }
 
     public String getMessage() {
         return message;
-    }
-
-    public String getCreatedBy() {
-        return createdBy;
     }
 }

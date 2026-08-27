@@ -2,6 +2,7 @@
     'use strict';
 
     var DEFAULT_TICKETS_API_PATH = '/bin/mytickets/api/tickets';
+    var DEFAULT_LOGIN_PATH = '/libs/granite/core/content/login.html';
     var CSRF_TOKEN_URL = '/libs/granite/csrf/token.json';
     var cachedCsrfToken = null;
 
@@ -36,6 +37,24 @@
 
     function clearCsrfToken() {
         cachedCsrfToken = null;
+    }
+
+    function buildLoginUrl(loginPath, resourceUrl) {
+        var path = loginPath || DEFAULT_LOGIN_PATH;
+        var resource = resourceUrl || (window.location.pathname + window.location.search);
+        var separator = path.indexOf('?') !== -1 ? '&' : '?';
+        return path + separator + 'resource=' + encodeURIComponent(resource);
+    }
+
+    function handleAuthApiError(error, loginPath) {
+        if (!(error instanceof TicketApiError)) {
+            return false;
+        }
+        if (error.status === 401) {
+            window.location.href = buildLoginUrl(loginPath);
+            return true;
+        }
+        return false;
     }
 
     function TicketApiError(status, code, message) {
@@ -130,6 +149,17 @@
                     return response.json();
                 }
 
+                if (response.status === 401) {
+                    return response.json().catch(function () {
+                        return {};
+                    }).then(function (payload) {
+                        var code = (payload.error && payload.error.code) || 'UNAUTHORIZED';
+                        var message = (payload.error && payload.error.message)
+                            || 'Authentication is required.';
+                        throw new TicketApiError(response.status, code, message);
+                    });
+                }
+
                 if (response.status === 403 && isMutationMethod(method) && !hasRetried) {
                     clearCsrfToken();
                     return getCsrfToken(true).then(function () {
@@ -181,6 +211,31 @@
         }
         var date = new Date(value);
         return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+    }
+
+    function formatDateShort(value) {
+        if (!value) {
+            return '';
+        }
+        var date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+        return date.toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        });
+    }
+
+    function formatTicketId(id) {
+        if (!id) {
+            return '';
+        }
+        if (id.length <= 10) {
+            return id;
+        }
+        return id.substring(0, 8) + '\u2026';
     }
 
     function debounce(fn, delayMs) {
@@ -246,12 +301,17 @@
 
     window.MyticketsTicketApi = {
         DEFAULT_TICKETS_API_PATH: DEFAULT_TICKETS_API_PATH,
+        DEFAULT_LOGIN_PATH: DEFAULT_LOGIN_PATH,
         TicketApiError: TicketApiError,
         TicketApiClient: TicketApiClient,
         readDataAttribute: readDataAttribute,
         getQueryParam: getQueryParam,
         appendQueryParam: appendQueryParam,
+        buildLoginUrl: buildLoginUrl,
+        handleAuthApiError: handleAuthApiError,
         formatDate: formatDate,
+        formatDateShort: formatDateShort,
+        formatTicketId: formatTicketId,
         debounce: debounce,
         initComponent: initComponent
     };

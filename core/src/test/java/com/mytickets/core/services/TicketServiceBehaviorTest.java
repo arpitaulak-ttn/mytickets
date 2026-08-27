@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.stream.Stream;
 
+import org.apache.sling.api.resource.ResourceResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -38,12 +39,14 @@ import com.mytickets.core.domain.Ticket;
 import com.mytickets.core.domain.TicketNotFoundException;
 import com.mytickets.core.domain.TicketPriority;
 import com.mytickets.core.domain.TicketStatus;
+import com.mytickets.core.domain.UnauthorizedException;
 import com.mytickets.core.domain.UserNotFoundException;
 import com.mytickets.core.domain.ValidationException;
 import com.mytickets.core.services.dto.CreateTicketRequest;
 import com.mytickets.core.services.dto.TicketListResult;
 import com.mytickets.core.services.dto.UpdateTicketRequest;
 import com.mytickets.core.testcontext.AppAemContext;
+import com.mytickets.core.testcontext.AuthTestSupport;
 import com.mytickets.core.testcontext.PersistenceTestFixtures;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
@@ -58,18 +61,23 @@ class TicketServiceBehaviorTest {
     private final AemContext context = AppAemContext.newAemContext();
 
     private TicketService ticketService;
+    private ResourceResolver resourceResolver;
 
     @BeforeEach
     void setUp() throws Exception {
         ticketService = PersistenceTestFixtures.applicationHarness(context).ticketService;
+        resourceResolver = AuthTestSupport.loginAs(context, "admin");
+    }
+
+    private void loginAs(String userId) {
+        resourceResolver = AuthTestSupport.loginAs(context, userId);
     }
 
     private Ticket createValidTicket() {
-        return ticketService.createTicket(new CreateTicketRequest(
+        return ticketService.createTicket(resourceResolver, new CreateTicketRequest(
                 "Unable to access application",
                 "User receives an error when logging in.",
                 "HIGH",
-                "admin",
                 "agent1"));
     }
 
@@ -99,41 +107,42 @@ class TicketServiceBehaviorTest {
         @Test
         void rejectsMissingTitle() {
             ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest(" ", "Description", "HIGH", "admin", null)));
+                    resourceResolver, new CreateTicketRequest(" ", "Description", "HIGH", null)));
             assertEquals("title", ex.getField());
         }
 
         @Test
         void rejectsMissingDescription() {
             ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest("Title", " ", "HIGH", "admin", null)));
+                    resourceResolver, new CreateTicketRequest("Title", " ", "HIGH", null)));
             assertEquals("description", ex.getField());
         }
 
         @Test
         void rejectsMissingPriority() {
             ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest("Title", "Description", null, "admin", null)));
+                    resourceResolver, new CreateTicketRequest("Title", "Description", null, null)));
             assertEquals("priority", ex.getField());
         }
 
         @Test
-        void rejectsMissingCreatedBy() {
-            ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest("Title", "Description", "HIGH", " ", null)));
-            assertEquals("createdBy", ex.getField());
+        void requiresAuthentication() throws Exception {
+            loginAs(null);
+            assertThrows(UnauthorizedException.class, () -> ticketService.createTicket(
+                    resourceResolver, new CreateTicketRequest("Title", "Description", "HIGH", null)));
         }
 
         @Test
-        void rejectsInvalidCreatedBy() {
-            assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest("Title", "Description", "HIGH", "unknown-user", null)));
+        void rejectsNonAgentAssignee() {
+            ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
+                    resourceResolver, new CreateTicketRequest("Title", "Description", "HIGH", "ticketuser")));
+            assertEquals("assignedTo", ex.getField());
         }
 
         @Test
         void allowsOptionalAssignedTo() {
-            Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                    "Title", "Description", "MEDIUM", "admin", null));
+            Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                    "Title", "Description", "MEDIUM", null));
 
             assertNull(created.getAssignedTo());
             assertNull(ticketService.getTicket(created.getId()).getAssignedTo());
@@ -142,7 +151,7 @@ class TicketServiceBehaviorTest {
         @Test
         void rejectsInvalidAssignedTo() {
             assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(
-                    new CreateTicketRequest("Title", "Description", "HIGH", "admin", "unknown-agent")));
+                    resourceResolver, new CreateTicketRequest("Title", "Description", "HIGH", "unknown-agent")));
         }
     }
 
@@ -174,7 +183,7 @@ class TicketServiceBehaviorTest {
         void updatesProvidedFieldsWithoutChangingStatus() {
             Ticket created = createValidTicket();
 
-            Ticket updated = ticketService.updateTicket(created.getId(), UpdateTicketRequest.builder()
+            Ticket updated = ticketService.updateTicket(resourceResolver, created.getId(), UpdateTicketRequest.builder()
                     .title("Updated title")
                     .description("Updated description")
                     .priority("LOW")
@@ -194,17 +203,17 @@ class TicketServiceBehaviorTest {
             Ticket created = createValidTicket();
 
             ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.updateTicket(
-                    created.getId(), UpdateTicketRequest.builder().title(" ").build()));
+                    resourceResolver, created.getId(), UpdateTicketRequest.builder().title(" ").build()));
             assertEquals("title", ex.getField());
             assertEquals("Unable to access application", ticketService.getTicket(created.getId()).getTitle());
         }
 
         @Test
         void reassignsTicketToAnotherUser() {
-            Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                    "Title", "Description", "MEDIUM", "admin", null));
+            Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                    "Title", "Description", "MEDIUM", null));
 
-            Ticket updated = ticketService.updateTicket(created.getId(),
+            Ticket updated = ticketService.updateTicket(resourceResolver, created.getId(),
                     UpdateTicketRequest.builder().assignedTo("agent1").build());
 
             assertEquals("agent1", updated.getAssignedTo());
@@ -217,7 +226,7 @@ class TicketServiceBehaviorTest {
             String originalCreatedAt = created.getCreatedAt();
             String originalUpdatedAt = created.getUpdatedAt();
 
-            Ticket updated = ticketService.updateTicket(created.getId(),
+            Ticket updated = ticketService.updateTicket(resourceResolver, created.getId(),
                     UpdateTicketRequest.builder().title("Timestamp check").build());
 
             assertEquals(originalCreatedAt, updated.getCreatedAt());
@@ -279,12 +288,12 @@ class TicketServiceBehaviorTest {
 
         @BeforeEach
         void seedTickets() {
-            ticketService.createTicket(new CreateTicketRequest(
-                    "Billing outage", "Payment gateway unavailable", "HIGH", "admin", null));
-            ticketService.createTicket(new CreateTicketRequest(
-                    "Login issue", "Users cannot sign in to portal", "LOW", "admin", null));
-            Ticket inProgress = ticketService.createTicket(new CreateTicketRequest(
-                    "Email delay", "Messages arrive late", "MEDIUM", "admin", null));
+            ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                    "Billing outage", "Payment gateway unavailable", "HIGH", null));
+            ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                    "Login issue", "Users cannot sign in to portal", "LOW", null));
+            Ticket inProgress = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                    "Email delay", "Messages arrive late", "MEDIUM", null));
             ticketService.changeTicketStatus(inProgress.getId(), "In Progress");
         }
 

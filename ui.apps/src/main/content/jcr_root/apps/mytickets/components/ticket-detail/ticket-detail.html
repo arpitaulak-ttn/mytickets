@@ -18,11 +18,20 @@
          data-sly-use.model="com.mytickets.core.models.TicketDetailModel"
          data-api-base="${model.apiBasePath}"
          data-list-page="${model.listPagePath}"
-         data-default-created-by="${model.defaultCreatedBy}">
-    <a data-sly-test="${model.listPagePath}"
-       class="cmp-ticket-app__back"
-       data-cmp-hook-ticket-detail="back-link"
-       href="${model.listPagePath}">Back to tickets</a>
+         data-can-write="${model.canWrite ? 'true' : 'false'}"
+         data-login-path="${model.loginPath}">
+    <div class="cmp-ticket-app__top-bar"
+         data-sly-use.auth="com.mytickets.core.models.TicketAuthUiModel"
+         data-sly-use.authTemplate="mytickets/components/ticket-auth-actions/ticket-auth-actions.html">
+        <a data-sly-test="${model.listPagePath}"
+           class="cmp-ticket-app__back"
+           data-cmp-hook-ticket-detail="back-link"
+           href="${model.listPagePath}">Back to tickets</a>
+        <div class="cmp-ticket-app__top-bar-actions">
+            <span class="cmp-ticket-app__user-label" data-sly-test="${auth.authenticated}">${auth.currentUserId}</span>
+            <sly data-sly-call="${authTemplate.logout @ auth=auth}"></sly>
+        </div>
+    </div>
 
     <header class="cmp-ticket-detail__hero">
         <div class="cmp-ticket-detail__hero-top">
@@ -127,7 +136,7 @@
                          role="status"
                          aria-live="polite"></div>
 
-                    <div class="cmp-ticket-app__actions">
+                    <div class="cmp-ticket-app__actions" data-sly-test="${model.canWrite}">
                         <button class="cmp-ticket-app__button cmp-ticket-app__button--primary"
                                 type="submit"
                                 data-cmp-hook-ticket-detail="save-fields">Save changes</button>
@@ -139,7 +148,10 @@
                 <h2 class="cmp-ticket-app__section-title">Comments</h2>
                 <p class="cmp-ticket-app__section-desc">Activity and discussion for this ticket.</p>
                 <ul class="cmp-ticket-detail__comments" data-cmp-hook-ticket-detail="comments-list" aria-live="polite"></ul>
-                <form class="cmp-ticket-detail__comment-form" data-cmp-hook-ticket-detail="comment-form" novalidate>
+                <form class="cmp-ticket-detail__comment-form"
+                      data-sly-test="${model.canWrite}"
+                      data-cmp-hook-ticket-detail="comment-form"
+                      novalidate>
                     <div class="cmp-ticket-app__field">
                         <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
                                for="${resource.path @ context='attribute'}_comment">Add comment</label>
@@ -151,17 +163,7 @@
                                   placeholder="Write an update or note for the team"
                                   data-cmp-hook-ticket-detail="comment-message"></textarea>
                     </div>
-                    <div class="cmp-ticket-app__field">
-                        <label class="cmp-ticket-app__label cmp-ticket-app__label-required"
-                               for="${resource.path @ context='attribute'}_commentBy">Comment by</label>
-                        <input class="cmp-ticket-app__input"
-                               id="${resource.path @ context='attribute'}_commentBy"
-                               name="createdBy"
-                               type="text"
-                               required
-                               value="${model.defaultCreatedBy}"
-                               data-cmp-hook-ticket-detail="comment-created-by"/>
-                    </div>
+
                     <div class="cmp-ticket-alert cmp-ticket-alert--error"
                          data-cmp-hook-ticket-detail="comment-error"
                          hidden
@@ -194,7 +196,7 @@
                 </dl>
             </section>
 
-            <section class="cmp-ticket-app__panel">
+            <section class="cmp-ticket-app__panel" data-sly-test="${model.canWrite}">
                 <h2 class="cmp-ticket-app__section-title">Change status</h2>
                 <p class="cmp-ticket-app__section-desc">Move this ticket through its lifecycle. Only valid transitions are enabled.</p>
                 <div class="cmp-ticket-detail__status-actions" data-cmp-hook-ticket-detail="status-actions" role="group" aria-label="Status transitions">

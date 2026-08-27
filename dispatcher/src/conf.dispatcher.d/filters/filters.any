@@ -20,3 +20,13 @@ $include "./default_filters.any"
 
 # My Ticket System ticket API - field updates
 /0112 { /type "allow" /method "PATCH" /url "/bin/mytickets/api/tickets*" }
+
+# AEM Granite login (CUG / ticket app authentication)
+/0120 { /type "allow" /method "GET" /url "/libs/granite/core/content/login.html" }
+/0121 { /type "allow" /method "POST" /url "/libs/granite/core/content/login.html/j_security_check" }
+
+# Sling login fallback used by some AEM publish flows
+/0122 { /type "allow" /method "GET" /url "/system/sling/login.html" }
+/0123 { /type "allow" /method "POST" /url "/system/sling/login/j_security_check" }
+/0124 { /type "allow" /method "POST" /url "/system/sling/logout" }
+/0125 { /type "allow" /method "GET" /url "/system/sling/logout.html" }

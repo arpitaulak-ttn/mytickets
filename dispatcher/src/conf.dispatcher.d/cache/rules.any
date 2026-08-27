@@ -11,3 +11,23 @@ $include "./default_rules.any"
     /glob "/bin/mytickets/api/tickets*"
     /type "deny"
 }
+
+# My Ticket System authenticated ticket pages - do not cache
+/0030 {
+    /glob "/content/mytickets/us/en/tickets*"
+    /type "deny"
+}
+/0031 {
+    /glob "/us/en/tickets*"
+    /type "deny"
+}
+
+# Login and session endpoints - never cache
+/0040 {
+    /glob "/libs/granite/core/content/login.html*"
+    /type "deny"
+}
+/0041 {
+    /glob "/system/sling/login.html*"
+    /type "deny"
+}

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.apache.sling.api.resource.ResourceResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,12 +32,14 @@ import com.mytickets.core.domain.Ticket;
 import com.mytickets.core.domain.TicketNotFoundException;
 import com.mytickets.core.domain.TicketPriority;
 import com.mytickets.core.domain.TicketStatus;
+import com.mytickets.core.domain.UnauthorizedException;
 import com.mytickets.core.domain.UserNotFoundException;
 import com.mytickets.core.domain.ValidationException;
 import com.mytickets.core.services.dto.CreateTicketRequest;
 import com.mytickets.core.services.dto.TicketListResult;
 import com.mytickets.core.services.dto.UpdateTicketRequest;
 import com.mytickets.core.testcontext.AppAemContext;
+import com.mytickets.core.testcontext.AuthTestSupport;
 import com.mytickets.core.testcontext.PersistenceTestFixtures;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
@@ -48,41 +51,57 @@ class TicketServiceTest {
     private final AemContext context = AppAemContext.newAemContext();
 
     private TicketService ticketService;
+    private ResourceResolver resourceResolver;
 
     @BeforeEach
     void setUp() throws Exception {
         ticketService = PersistenceTestFixtures.applicationHarness(context).ticketService;
+        resourceResolver = AuthTestSupport.loginAs(context, "admin");
+    }
+
+    private void loginAs(String userId) {
+        resourceResolver = AuthTestSupport.loginAs(context, userId);
     }
 
     @Test
     void createTicketDelegatesToPersistenceWithParsedPriority() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
                 "Login issue",
                 "Cannot sign in",
                 "HIGH",
-                "admin",
                 "agent1"));
 
         assertTrue(created.getId().startsWith("ticket-"));
         assertEquals(TicketPriority.HIGH, created.getPriority());
         assertEquals(TicketStatus.OPEN, created.getStatus());
         assertEquals("agent1", created.getAssignedTo());
+        assertEquals("admin", created.getCreatedBy());
         assertNotNull(created.getCreatedAt());
         assertNotNull(created.getUpdatedAt());
     }
 
     @Test
     void createTicketAllowsOptionalAssignedTo() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "LOW", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "LOW", null));
 
         assertNull(created.getAssignedTo());
     }
 
     @Test
+    void createTicketDerivesCreatedByFromAuthenticatedUser() throws Exception {
+        loginAs("agent1");
+
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", null));
+
+        assertEquals("agent1", created.getCreatedBy());
+    }
+
+    @Test
     void getTicketReturnsPersistedTicket() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Retrieve", "Description", "MEDIUM", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Retrieve", "Description", "MEDIUM", null));
 
         Ticket loaded = ticketService.getTicket(created.getId());
 
@@ -97,10 +116,10 @@ class TicketServiceTest {
 
     @Test
     void listTicketsSupportsKeywordSearchAndStatusFilter() {
-        Ticket open = ticketService.createTicket(new CreateTicketRequest(
-                "Billing problem", "Desc", "LOW", "admin", null));
-        Ticket progress = ticketService.createTicket(new CreateTicketRequest(
-                "Other issue", "Desc", "LOW", "admin", null));
+        Ticket open = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Billing problem", "Desc", "LOW", null));
+        Ticket progress = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Other issue", "Desc", "LOW", null));
         ticketService.changeTicketStatus(progress.getId(), "In Progress");
 
         TicketListResult keywordMatches = ticketService.listTickets("billing", null);
@@ -117,14 +136,13 @@ class TicketServiceTest {
 
     @Test
     void updateTicketAppliesOnlyProvidedFields() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
                 "Original title",
                 "Original description",
                 "LOW",
-                "admin",
                 "agent1"));
 
-        Ticket updated = ticketService.updateTicket(created.getId(), UpdateTicketRequest.builder()
+        Ticket updated = ticketService.updateTicket(resourceResolver, created.getId(), UpdateTicketRequest.builder()
                 .title("Updated title")
                 .build());
 
@@ -137,13 +155,13 @@ class TicketServiceTest {
 
     @Test
     void updateTicketCanChangeAssigneeRegardlessOfStatus() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", "agent1"));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", "agent1"));
         ticketService.changeTicketStatus(created.getId(), "In Progress");
         ticketService.changeTicketStatus(created.getId(), "Resolved");
         ticketService.changeTicketStatus(created.getId(), "Closed");
 
-        Ticket updated = ticketService.updateTicket(created.getId(), UpdateTicketRequest.builder()
+        Ticket updated = ticketService.updateTicket(resourceResolver, created.getId(), UpdateTicketRequest.builder()
                 .assignedTo("agent1")
                 .title("Closed but editable")
                 .build());
@@ -154,8 +172,8 @@ class TicketServiceTest {
 
     @Test
     void changeTicketStatusUsesStateMachine() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "HIGH", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "HIGH", null));
 
         Ticket updated = ticketService.changeTicketStatus(created.getId(), "In Progress");
 
@@ -164,8 +182,8 @@ class TicketServiceTest {
 
     @Test
     void invalidStatusTransitionDoesNotPersist() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "HIGH", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "HIGH", null));
         ticketService.changeTicketStatus(created.getId(), "In Progress");
         ticketService.changeTicketStatus(created.getId(), "Resolved");
 
@@ -176,36 +194,38 @@ class TicketServiceTest {
     }
 
     @Test
-    void createTicketRejectsMissingCreatedBy() {
-        ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest("Title", "Description", "HIGH", " ", null)));
-        assertEquals("createdBy", ex.getField());
+    void createTicketRequiresAuthentication() throws Exception {
+        loginAs(null);
+
+        assertThrows(UnauthorizedException.class, () -> ticketService.createTicket(resourceResolver,
+                new CreateTicketRequest("Title", "Description", "HIGH", null)));
     }
 
     @Test
     void createTicketRejectsInvalidPriority() {
-        assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest("Title", "Description", "URGENT", "admin", null)));
+        assertThrows(ValidationException.class, () -> ticketService.createTicket(resourceResolver,
+                new CreateTicketRequest("Title", "Description", "URGENT", null)));
     }
 
     @Test
-    void createTicketRejectsUnknownCreatedBy() {
-        assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest("Title", "Description", "HIGH", "unknown-user", null)));
+    void createTicketRejectsNonAgentAssignee() {
+        ValidationException ex = assertThrows(ValidationException.class, () -> ticketService.createTicket(
+                resourceResolver, new CreateTicketRequest("Title", "Description", "HIGH", "ticketuser")));
+        assertEquals("assignedTo", ex.getField());
     }
 
     @Test
     void createTicketRejectsUnknownAssignedTo() {
-        assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest("Title", "Description", "HIGH", "admin", "unknown-agent")));
+        assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(resourceResolver,
+                new CreateTicketRequest("Title", "Description", "HIGH", "unknown-agent")));
     }
 
     @Test
     void updateTicketRejectsUnknownAssignedTo() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "LOW", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "LOW", null));
 
-        assertThrows(UserNotFoundException.class, () -> ticketService.updateTicket(created.getId(),
+        assertThrows(UserNotFoundException.class, () -> ticketService.updateTicket(resourceResolver, created.getId(),
                 UpdateTicketRequest.builder().assignedTo("unknown-agent").build()));
     }
 
@@ -216,8 +236,8 @@ class TicketServiceTest {
 
     @Test
     void changeTicketStatusRejectsInvalidStatusValue() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "LOW", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "LOW", null));
 
         assertThrows(ValidationException.class,
                 () -> ticketService.changeTicketStatus(created.getId(), "Not A Status"));
@@ -225,19 +245,20 @@ class TicketServiceTest {
 
     @Test
     void updateTicketRejectsEmptyRequest() {
-        Ticket created = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "LOW", "admin", null));
+        Ticket created = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "LOW", null));
 
         assertThrows(ValidationException.class,
-                () -> ticketService.updateTicket(created.getId(), UpdateTicketRequest.builder().build()));
+                () -> ticketService.updateTicket(resourceResolver, created.getId(),
+                        UpdateTicketRequest.builder().build()));
     }
 
     @Test
-    void userNotFoundIsDistinctFromValidationException() {
+    void assigneeValidationIsDistinctFromValidationException() {
         UserNotFoundException userEx = assertThrows(UserNotFoundException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest("Title", "Description", "HIGH", "unknown-user", null)));
+                resourceResolver, new CreateTicketRequest("Title", "Description", "HIGH", "unknown-agent")));
         ValidationException validationEx = assertThrows(ValidationException.class, () -> ticketService.createTicket(
-                new CreateTicketRequest(" ", "Description", "HIGH", "admin", null)));
+                resourceResolver, new CreateTicketRequest(" ", "Description", "HIGH", null)));
 
         assertNotEquals(userEx.getClass(), validationEx.getClass());
         assertTrue(userEx instanceof UserNotFoundException);

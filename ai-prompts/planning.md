@@ -157,3 +157,25 @@ Assessment integrity — documentation reflects actual delivery.
 ### Validation
 
 `acceptance-criteria.md` Core checklist; `test-results.md` honest gaps (screenshots, Cypress only).
+
+---
+
+## Session: Stretch — Authentication architecture (summary)
+
+**Prompt summary reconstructed from available development history.**
+
+### Purpose
+
+Implement Stretch authentication/authorization using AEM-native mechanisms; reject custom login and JWT.
+
+### Cursor response (summary)
+
+Proposed AEM Granite login + CUG for pages, group-based API authorization filter, server-derived `createdBy`, repoinit groups (`mytickets-users`, `mytickets-agents`, `mytickets-admins`), Dispatcher login rules.
+
+### Human decision
+
+Accepted AEM-native approach. Rejected JWT, custom login page, client `createdBy`, `adminResourceResolver`.
+
+### Validation
+
+`mvn test -pl core` (187 tests); partial curl/IT during implementation — see `test-results.md`.

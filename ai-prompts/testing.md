@@ -213,3 +213,27 @@ Cypress module is Stretch / not executed for Core.
 - `mvn verify -Plocal -pl it.tests` requires **both** Author (`:4502`) and Publish (`:4503`) for a green full suite (archetype `GetPageIT` / `CreatePageIT`).
 - No screenshot archive in repository.
 - Cypress / `ui.tests` not executed (Stretch).
+
+**Stretch auth gaps (2026-08-26):** Closed by candidate verification on 2026-08-27 — see `test-results.md`.
+
+---
+
+## Session: Stretch — Auth testing (summary)
+
+**Prompt summary reconstructed from available development history.**
+
+### Purpose
+
+Add unit and integration tests for authentication/authorization; run verification checklist.
+
+### Cursor response (summary)
+
+`TicketApiAuthorizationFilterTest`, `TicketApiAuthIT`, `AuthTestSupport`, updated servlet/service tests; `mvn test -pl core` 187 pass.
+
+### Human decision
+
+Require actual test execution before claiming pass; document IT gaps honestly.
+
+### Validation
+
+`mvn test -pl core` — 187/0/0 (2026-08-26). Full IT suite including Stretch auth — verified 2026-08-27 (`test-results.md`).

@@ -38,6 +38,7 @@ import com.mytickets.core.domain.TicketNotFoundException;
 import com.mytickets.core.domain.UserNotFoundException;
 import com.mytickets.core.domain.ValidationException;
 import com.mytickets.core.testcontext.AppAemContext;
+import com.mytickets.core.testcontext.AuthTestSupport;
 import com.mytickets.core.testcontext.PersistenceTestFixtures;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
@@ -56,6 +57,7 @@ class TicketsApiServletTest {
     void setUp() throws Exception {
         PersistenceTestFixtures.applicationHarness(context);
         servlet = context.registerInjectActivateService(new TicketsApiServlet());
+        AuthTestSupport.loginAs(context, "admin");
     }
 
     @Test
@@ -68,7 +70,6 @@ class TicketsApiServletTest {
                   "title": "Login issue",
                   "description": "Cannot sign in",
                   "priority": "HIGH",
-                  "createdBy": "admin",
                   "assignedTo": "agent1"
                 }
                 """);
@@ -79,6 +80,7 @@ class TicketsApiServletTest {
         assertEquals("Login issue", body.get("title").asText());
         assertEquals("Open", body.get("status").asText());
         assertEquals("HIGH", body.get("priority").asText());
+        assertEquals("admin", body.get("createdBy").asText());
     }
 
     @Test
@@ -91,7 +93,7 @@ class TicketsApiServletTest {
                   "title": "Login issue",
                   "description": "Cannot sign in",
                   "priority": "HIGH",
-                  "createdBy": "admin",
+                  "createdBy": "agent1",
                   "status": "Closed"
                 }
                 """);
@@ -102,7 +104,7 @@ class TicketsApiServletTest {
     }
 
     @Test
-    void postCreateTicketReturns404ForUnknownUser() throws Exception {
+    void postCreateTicketReturns404ForUnknownAssignee() throws Exception {
         MockSlingHttpServletResponse response = invoke(
                 HttpConstants.METHOD_POST,
                 TicketApiConstants.BASE_PATH,
@@ -111,7 +113,7 @@ class TicketsApiServletTest {
                   "title": "Login issue",
                   "description": "Cannot sign in",
                   "priority": "HIGH",
-                  "createdBy": "unknown-user"
+                  "assignedTo": "unknown-user"
                 }
                 """);
 
@@ -251,14 +253,14 @@ class TicketsApiServletTest {
     @Test
     void postCommentReturns201() throws Exception {
         String ticketId = createTicketAndReturnId();
+        AuthTestSupport.loginAs(context, "agent1");
 
         MockSlingHttpServletResponse response = invoke(
                 HttpConstants.METHOD_POST,
                 TicketApiConstants.BASE_PATH + "/" + ticketId + "/comments",
                 """
                 {
-                  "message": "Reproduced the issue",
-                  "createdBy": "agent1"
+                  "message": "Reproduced the issue"
                 }
                 """);
 
@@ -266,16 +268,17 @@ class TicketsApiServletTest {
         JsonNode body = MAPPER.readTree(response.getOutputAsString());
         assertTrue(body.get("id").asText().startsWith("comment-"));
         assertEquals(ticketId, body.get("ticketId").asText());
+        assertEquals("agent1", body.get("createdBy").asText());
     }
 
     @Test
     void getCommentsReturns200() throws Exception {
         String ticketId = createTicketAndReturnId();
+        AuthTestSupport.loginAs(context, "agent1");
         invoke(HttpConstants.METHOD_POST, TicketApiConstants.BASE_PATH + "/" + ticketId + "/comments",
                 """
                 {
-                  "message": "First comment",
-                  "createdBy": "agent1"
+                  "message": "First comment"
                 }
                 """);
 
@@ -334,8 +337,7 @@ class TicketsApiServletTest {
                 {
                   "title": "%s",
                   "description": "Sample description",
-                  "priority": "MEDIUM",
-                  "createdBy": "admin"
+                  "priority": "MEDIUM"
                 }
                 """.formatted(title);
     }

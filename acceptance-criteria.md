@@ -1,10 +1,11 @@
 # Acceptance Criteria
 
-## Assessment Status (2026-08-25)
+## Assessment Status (2026-08-26)
 
 | Category | Evidence |
 | -------- | -------- |
 | Core ticket features | Implemented; API ITs + manual UI |
+| Stretch authentication | Implemented and verified (2026-08-27) |
 | State machine | Unit tests + `TicketApiIT` (valid + 14 invalid transitions) |
 | API on Publish | `/bin/mytickets/api/tickets` |
 | UI components | `ticket-list`, `ticket-form`, `ticket-detail` |
@@ -83,7 +84,7 @@ For every invalid transition:
 * [x] Invalid priority is rejected by the backend.
 * [x] Invalid ticket status is rejected by the backend.
 * [x] Invalid assignee is rejected by the backend (when provided).
-* [x] Invalid `createdBy` is rejected by the backend.
+* [x] Invalid `createdBy` is rejected by the backend. **Stretch:** client-supplied `createdBy` is rejected; server sets identity.
 * [x] `assignedTo` is optional on ticket creation.
 * [x] Missing comment message is rejected by the backend.
 * [x] A comment cannot be added to a nonexistent ticket.
@@ -166,4 +167,53 @@ For every invalid transition:
 * [x] Sensitive production information is not included in prompts or repository artifacts.
 * [x] Repository access uses a dedicated service user (not anonymous write).
 * [x] User-provided input is validated by the backend.
-* [x] Authentication is not implemented (documented as Core limitation).
+* [x] **Stretch:** Authentication uses AEM native session; API authorization enforced server-side.
+* [x] **Stretch:** Client cannot impersonate users via `createdBy`.
+* [x] **Stretch:** No `adminResourceResolver` for ticket operations.
+
+---
+
+## Stretch — Authentication & Authorization
+
+Evidence: unit tests (`TicketApiAuthorizationFilterTest`, `TicketAuthorizationServiceTest`, …), `TicketApiAuthIT` (during Stretch implementation), partial manual curl/browser validation. See `test-results.md`.
+
+### Authentication
+
+* [x] Unauthenticated API requests receive HTTP `401` (`UNAUTHORIZED`).
+* [x] No custom login page is implemented (Granite login at `/libs/granite/core/content/login.html`).
+* [x] No JWT or application-managed password handling.
+* [x] Ticket pages use AEM CUG (`cq:cugEnabled`, `rep:cugPolicy` → `mytickets-users`).
+* [x] Successful login returns the user to the ticket page via `resource` parameter.
+* [x] Logout link uses `/system/sling/logout.html` with `resource` query parameter.
+
+### Authorization — groups
+
+* [x] Application groups `mytickets-users`, `mytickets-agents`, `mytickets-admins` created via repoinit with nesting.
+* [x] Read API (`GET`) requires `mytickets-users` membership.
+* [x] Mutation API (`POST`, `PATCH`) requires `mytickets-agents` or `mytickets-admins` membership.
+* [x] Authenticated user without `mytickets-users` cannot access CUG-protected pages (AEM CUG).
+* [x] `ticketuser` (users only) can list/read tickets via API; cannot create (HTTP `403`).
+* [x] `agent1` / `admin` can create tickets via API.
+* [x] Frontend write controls gated by `data-can-write` (UX only; backend enforces authorization).
+
+### Identity & assignment
+
+* [x] `createdBy` is derived from authenticated AEM user on the server (`TicketService`, `CommentService`).
+* [x] Client-supplied `createdBy` is rejected (`RequestBodyParser` → HTTP `400` `VALIDATION_ERROR`).
+* [x] `assignedTo` validated for AEM user existence and agent/admin group membership when provided.
+* [x] Assignee dropdown populated via service user reading `mytickets-agents` group membership (not session-limited enumeration).
+
+### Security constraints
+
+* [x] No secrets committed to repository.
+* [x] No `adminResourceResolver` for ticket operations.
+* [x] No anonymous write to ticket content.
+* [x] JCR persistence remains on dedicated service user `mytickets-service`.
+* [x] Core state machine rules remain enforced (no auth bypass in status transitions).
+
+### Dispatcher (Stretch)
+
+* [x] Dispatcher filters allow ticket API (GET/POST/PATCH).
+* [x] Dispatcher filters allow Granite login, Sling login, and logout paths.
+* [x] Cache rules deny ticket API, ticket pages, and login paths.
+* [x] Full Dispatcher login E2E — validated 2026-08-27 (`test-results.md`).

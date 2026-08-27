@@ -12,12 +12,10 @@
         errorMessage: '[data-cmp-hook-ticket-form="error-message"]',
         success: '[data-cmp-hook-ticket-form="success"]',
         loading: '[data-cmp-hook-ticket-form="loading"]',
-        createdByField: '[data-cmp-hook-ticket-form="createdBy-field"]',
         fieldTitle: '[data-cmp-hook-ticket-form="title"]',
         fieldDescription: '[data-cmp-hook-ticket-form="description"]',
         fieldPriority: '[data-cmp-hook-ticket-form="priority"]',
         fieldAssignedTo: '[data-cmp-hook-ticket-form="assignedTo"]',
-        fieldCreatedBy: '[data-cmp-hook-ticket-form="createdBy"]',
         submit: '[data-cmp-hook-ticket-form="submit"]'
     };
 
@@ -26,8 +24,7 @@
         var payload = {
             title: element.querySelector(hooks.fieldTitle).value.trim(),
             description: element.querySelector(hooks.fieldDescription).value.trim(),
-            priority: element.querySelector(hooks.fieldPriority).value,
-            createdBy: element.querySelector(hooks.fieldCreatedBy).value.trim()
+            priority: element.querySelector(hooks.fieldPriority).value
         };
         if (assignedTo && assignedTo.value.trim()) {
             payload.assignedTo = assignedTo.value.trim();
@@ -75,7 +72,6 @@
         var heading = element.querySelector(hooks.title);
         var subtitle = element.querySelector(hooks.subtitle);
         var submit = element.querySelector(hooks.submit);
-        var createdByField = element.querySelector(hooks.createdByField);
 
         if (heading) {
             heading.textContent = editMode ? 'Edit ticket' : 'Create ticket';
@@ -88,14 +84,12 @@
         if (submit) {
             submit.textContent = editMode ? 'Save changes' : 'Create ticket';
         }
-        ui.setVisible(createdByField, !editMode);
     }
 
-    function validateForm(element, editMode) {
+    function validateForm(element) {
         var isValid = true;
         var titleField = element.querySelector(hooks.fieldTitle);
         var descriptionField = element.querySelector(hooks.fieldDescription);
-        var createdByField = element.querySelector(hooks.fieldCreatedBy);
 
         ui.clearFieldErrors(element.querySelector(hooks.form));
 
@@ -105,10 +99,6 @@
         }
         if (!descriptionField.value.trim()) {
             ui.setFieldError(descriptionField, 'Description is required.');
-            isValid = false;
-        }
-        if (!editMode && !createdByField.value.trim()) {
-            ui.setFieldError(createdByField, 'Created by is required.');
             isValid = false;
         }
 
@@ -136,23 +126,39 @@
         var loading = element.querySelector(hooks.loading);
         var listPage = api.readDataAttribute(element, 'data-list-page');
         var detailPage = api.readDataAttribute(element, 'data-detail-page');
+        var canWrite = api.readDataAttribute(element, 'data-can-write') === 'true';
+        var loginPath = api.readDataAttribute(element, 'data-login-path');
 
         setMode(element, editMode);
         ui.setVisible(element.querySelector(hooks.error), false);
         ui.setMessage(element.querySelector(hooks.success), '');
+
+        if (!canWrite) {
+            if (form) {
+                form.querySelectorAll('input, textarea, select, button').forEach(function (field) {
+                    field.disabled = true;
+                });
+            }
+            if (submitButton) {
+                submitButton.hidden = true;
+            }
+        }
 
         if (editMode) {
             ui.setVisible(loading, true);
             client.getTicket(ticketId).then(function (ticket) {
                 populateForm(element, ticket);
             }).catch(function (e) {
+                if (api.handleAuthApiError(e, loginPath)) {
+                    return;
+                }
                 showFormError(element, ui.formatApiError(e, 'Failed to load ticket.'));
             }).finally(function () {
                 ui.setVisible(loading, false);
             });
         }
 
-        if (!form) {
+        if (!form || !canWrite) {
             return;
         }
 
@@ -161,7 +167,7 @@
             ui.setVisible(element.querySelector(hooks.error), false);
             ui.setMessage(element.querySelector(hooks.success), '');
 
-            if (!validateForm(element, editMode)) {
+            if (!validateForm(element)) {
                 showFormError(element, 'Please correct the highlighted fields.');
                 return;
             }
@@ -177,6 +183,9 @@
                             }, 600);
                         }
                     }).catch(function (e) {
+                        if (api.handleAuthApiError(e, loginPath)) {
+                            return;
+                        }
                         showFormError(element, ui.formatApiError(e, 'Request failed.'));
                     });
                 }
@@ -187,6 +196,9 @@
                         redirectAfterCreate(element, created);
                     }, 600);
                 }).catch(function (e) {
+                    if (api.handleAuthApiError(e, loginPath)) {
+                        return;
+                    }
                     showFormError(element, ui.formatApiError(e, 'Request failed.'));
                 });
             });

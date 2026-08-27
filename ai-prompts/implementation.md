@@ -66,6 +66,16 @@ Environment note: without jenv, `mvn -version` reported Java 11; enforcer now re
 | 10 | Dispatcher | API filter/cache rules | Config review + **manual E2E validated** (2026-08-25) |
 | 11 | UI/UX refinement | Shared SCSS, badges, states | Build + browser |
 | 12 | Assessment docs | Evidence pack | Full test + manual validation recorded |
+| 13 | **Stretch auth** | Groups, CUG, API filter, identity, logout | `mvn test -pl core` 187/187 (2026-08-26) |
+
+### Stretch implementation (summary)
+
+- `TicketAuthorizationService`, `TicketApiAuthorizationFilter`, `AuthenticatedUserRequestFilter`
+- CUG on ticket pages; repoinit groups and seed users
+- Server-derived `createdBy`; `RequestBodyParser` rejects client identity
+- Frontend auth UX + logout; Dispatcher login rules
+
+See `debugging-notes.md` Episodes 7–10.
 
 ### Problems encountered (representative)
 

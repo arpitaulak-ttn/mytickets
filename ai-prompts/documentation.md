@@ -145,3 +145,23 @@ README, AGENTS.md, design-notes, implementation-plan, ui.frontend/README updates
 ### Validation
 
 Grep for TypeScript references in project docs (excluding node_modules).
+
+---
+
+## Session: Stretch documentation update (2026-08-26)
+
+### Purpose
+
+Update all assessment documents to reflect implemented Stretch authentication/authorization.
+
+### Cursor response (summary)
+
+Repository inspection; updated README, API contract, acceptance criteria, test results, design notes, prompt history; honesty about validation gaps.
+
+### Human decision
+
+Documentation-only task — no application code changes; no fabricated test results.
+
+### Validation
+
+`mvn test -pl core` 187/187 executed during doc update; IT suite not re-run.

@@ -91,11 +91,22 @@ Cross-phase summary of Cursor usage for the Support Ticket Management System Cor
 
 ---
 
+## Stretch — Authentication & Authorization
+
+| Phase | AI role | Human role | Validation |
+| ----- | ------- | ---------- | ---------- |
+| Auth design | AEM native vs JWT/custom login | Selected Granite + CUG + groups | Design before code |
+| Implementation | Filters, services, repoinit, frontend, dispatcher | Rejected adminResourceResolver; required API authority | 187 unit tests (2026-08-26) |
+| Debugging | `data-can-write`, assignee dropdown, login redirect | Validated fixes | `debugging-notes.md` Episodes 7–10 |
+| Documentation | This submission update | No fabricated IT re-runs; validated Stretch gaps manually | Gaps closed 2026-08-27 (`test-results.md`) |
+
+---
+
 ## Documentation (assessment)
 
 - **AI:** Generate/update submission docs from repo evidence.
 - **Human:** Require honest gaps; validate Dispatcher E2E and AEM restart manually; re-run IT suite with Author up.
-- **Outcome:** Full test evidence in `test-results.md` (33/33 ITs + manual validations).
+- **Outcome:** Full test evidence in `test-results.md` (39/39 ITs including Stretch auth + manual validations, verified 2026-08-27).
 
 ---
 

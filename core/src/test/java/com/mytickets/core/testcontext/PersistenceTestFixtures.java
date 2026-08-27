@@ -50,11 +50,12 @@ public final class PersistenceTestFixtures {
 
     public static void registerPersistenceServices(AemContext context) throws Exception {
         initRepositoryRoot(context);
-        RepositoryTestSupport.registerKnownUsers(context, "admin", "agent1");
+        RepositoryTestSupport.registerKnownUsers(context, "admin", "agent1", "agent2", "agent3", "ticketuser");
 
         context.registerService(TicketRepository.class, new JcrTicketRepository());
         context.registerService(CommentRepository.class, new JcrCommentRepository());
         context.registerService(UserValidationService.class, new UserValidationService());
+        AuthTestSupport.registerAuthorization(context);
         context.registerService(TicketStateMachine.class, new TicketStateMachine());
         context.registerService(ServiceResourceResolverSupplier.class,
                 (ServiceResourceResolverSupplier) context::resourceResolver);

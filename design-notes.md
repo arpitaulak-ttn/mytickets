@@ -552,8 +552,74 @@ Cypress UI automation is Stretch, not Core.
 - Three components; same API contract; backend state machine
 - No pagination, sorting, auth, or RBAC
 
+**Update (Stretch):** Authentication and group-based authorization now implemented — see Stretch section above.
+
 See `debugging-notes.md` (Episode 6) for `[hidden]` CSS bug fix.
 
 ## Core Scope Exclusions
 
-Not in Core: authentication, RBAC, user lookup API, pagination, sorting, priority/assignee filtering, Cypress automation, custom Oak indexes (unless runtime requires), multi-publisher sync.
+Not in Core: pagination, sorting, priority/assignee filtering beyond dropdown, Cypress automation, custom Oak indexes (unless runtime requires), multi-publisher sync.
+
+---
+
+## Stretch — Authentication & Authorization Architecture
+
+### Authentication
+
+```text
+Browser → Dispatcher → Publish
+              ↓
+         CUG on ticket pages (mytickets-users)
+              ↓
+    Unauthenticated → /libs/granite/core/content/login.html?resource=<page>
+              ↓
+         AEM session established
+              ↓
+    AuthenticatedUserRequestFilter binds session user (ThreadLocal)
+```
+
+**No custom login page. No JWT.**
+
+### Authorization layers
+
+| Layer | Component | Rule |
+| ----- | --------- | ---- |
+| Page | CUG (`ui.content`) | `mytickets-users` |
+| API filter | `TicketApiAuthorizationFilter` | GET → users; POST/PATCH → agents/admins |
+| Service | `TicketAuthorizationService` | Group membership via `UserManager` |
+| UI | `data-can-write` in HTL | Agent/admin only (UX) |
+
+### Group model (repoinit)
+
+```text
+mytickets-users
+  └── mytickets-agents
+        └── mytickets-admins
+```
+
+### Identity changes
+
+| Field | Core | Stretch |
+| ----- | ---- | ------- |
+| `createdBy` | Client-supplied | Server-derived from session |
+| `assignedTo` | Existence check only | Existence + agent/admin group |
+
+### Service user usage (Stretch)
+
+`mytickets-service` gains `jcr:read` on `/home/groups` (in addition to `/home/users`) so `listAgentAssigneeOptions` can enumerate agents without using the end-user session (which only sees self on Publish).
+
+**Not** `adminResourceResolver` — same dedicated service user as Core persistence.
+
+### Dispatcher (Stretch additions)
+
+`filters.any`: Granite login GET/POST, Sling login, logout GET/POST.  
+`cache/rules.any`: deny cache for login paths and ticket HTML paths.
+
+### Frontend (Stretch)
+
+* `ticket-api.js`: 401 → Granite login with pathname `resource` param
+* `data-can-write="${model.canWrite ? 'true' : 'false'}"` — explicit string (boolean attribute broke JS check)
+* Logout via `ticket-auth-actions` HTL template + `TicketAuthUiModel`
+* Read-only users: disabled inputs, hidden create button
+
+See `debugging-notes.md` Episodes 7–10 for Stretch issues.

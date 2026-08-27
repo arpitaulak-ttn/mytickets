@@ -58,23 +58,22 @@ public final class TicketApiHttpSupport {
     }
 
     public static JsonNode createTicket(CQClient client, String title, String description, String priority,
-            String createdBy, String assignedTo) throws ClientException, IOException {
+            String assignedTo) throws ClientException, IOException {
         String assignedToField = assignedTo == null ? "" : ",\n  \"assignedTo\": \"" + assignedTo + "\"";
         String body = """
                 {
                   "title": "%s",
                   "description": "%s",
-                  "priority": "%s",
-                  "createdBy": "%s"%s
+                  "priority": "%s"%s
                 }
-                """.formatted(title, description, priority, createdBy, assignedToField);
+                """.formatted(title, description, priority, assignedToField);
         SlingHttpResponse response = client.doPost(BASE_PATH, jsonEntity(body), 201);
         return parseJson(response);
     }
 
-    public static JsonNode createTicket(CQClient client, String title, String description, String priority,
-            String createdBy) throws ClientException, IOException {
-        return createTicket(client, title, description, priority, createdBy, null);
+    public static JsonNode createTicket(CQClient client, String title, String description, String priority)
+            throws ClientException, IOException {
+        return createTicket(client, title, description, priority, null);
     }
 
     public static JsonNode getTicket(CQClient client, String ticketId) throws ClientException, IOException {
@@ -105,14 +104,13 @@ public final class TicketApiHttpSupport {
         return client.doPost(statusPath(ticketId), jsonEntity(body), expectedStatus);
     }
 
-    public static JsonNode createComment(CQClient client, String ticketId, String message, String createdBy)
+    public static JsonNode createComment(CQClient client, String ticketId, String message)
             throws ClientException, IOException {
         String body = """
                 {
-                  "message": "%s",
-                  "createdBy": "%s"
+                  "message": "%s"
                 }
-                """.formatted(message, createdBy);
+                """.formatted(message);
         SlingHttpResponse response = client.doPost(commentsPath(ticketId), jsonEntity(body), 201);
         return parseJson(response);
     }
@@ -130,6 +128,10 @@ public final class TicketApiHttpSupport {
     public static SlingHttpResponse patchJson(CQClient client, String path, String jsonBody, int... expectedStatus)
             throws ClientException {
         return client.doPatch(path, jsonEntity(jsonBody), Collections.emptyList(), expectedStatus);
+    }
+
+    public static SlingHttpResponse get(CQClient client, String path, int... expectedStatus) throws ClientException {
+        return client.doGet(path, expectedStatus);
     }
 
     public static String ticketPath(String ticketId) {

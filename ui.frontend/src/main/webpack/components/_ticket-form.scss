@@ -1,13 +1,20 @@
 @import 'ticket-shared';
 
 .cmp-ticket-form {
+    text-align: left;
+
     &__form-panel {
         max-width: 40rem;
+    }
+
+    .cmp-ticket-app__panel.cmp-ticket-form__form-panel {
+        padding-right: 3rem;
     }
 
     &__field-group {
         display: grid;
         gap: $ticket-space-md;
+        text-align: left;
 
         @media (min-width: 640px) {
             &--split {

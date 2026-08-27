@@ -129,3 +129,25 @@ Recommended repeatable process:
 7. **Keep humans in the loop** — AI proposes; engineer approves and runs builds.
 
 See `tool-specific/cursor-workflow/README.md` for Cursor-specific practices.
+
+---
+
+## 12. Stretch — Authentication & Authorization (added)
+
+Cursor was used for:
+
+- **Architecture analysis** before implementation — AEM native auth vs JWT/custom login
+- **Security-focused prompting** — “backend authorization must be authoritative”; “no adminResourceResolver”
+- **Incremental implementation** — repoinit groups → filter → services → frontend → dispatcher
+- **Challenge prompts** — user asked AI to justify Publisher-only auth patterns; rejected custom login
+- **Security testing** — filter tests, auth ITs, curl impersonation checks
+- **Post-implementation fixes** — `data-can-write`, login `resource` URL, assignee service user
+
+**Human decisions retained:**
+
+- AEM native authentication selected deliberately
+- Client-controlled `createdBy` rejected
+- Frontend `canWrite` is UX only; API filter is security boundary
+- Service user for assignee listing (not admin resolver)
+
+See `ai-prompts/implementation.md` (Stretch sessions) and `reflection.md`.

@@ -1,8 +1,11 @@
 @import 'ticket-shared';
 
 .cmp-ticket-detail {
+    text-align: left;
+
     &__hero {
         margin-bottom: $ticket-space-lg;
+        text-align: left;
     }
 
     &__hero-top {
@@ -58,12 +61,24 @@
         display: grid;
         gap: $ticket-space-lg;
         min-width: 0;
+        text-align: left;
     }
 
     &__sidebar {
         display: grid;
         gap: $ticket-space-lg;
         min-width: 0;
+        text-align: left;
+    }
+
+    &__main form,
+    &__comment-form {
+        text-align: left;
+        margin-right: $ticket-space-lg;
+    }
+
+    .cmp-ticket-form__field-group {
+        text-align: left;
     }
 
     &__status-actions {

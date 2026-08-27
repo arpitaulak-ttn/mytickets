@@ -1,8 +1,8 @@
 # Implementation Plan
 
-## Status: Core Complete (2026-08-25)
+## Status: Core Complete (2026-08-25) + Stretch Auth Complete (2026-08-26)
 
-Phases 1–12 implemented. Assessment documentation pack added. See `test-results.md` for executed test evidence (33/33 ITs, manual Dispatcher E2E, AEM restart persistence).
+Phases 1–12 implemented (Core). Phase 13 Stretch — AEM Authentication & Authorization implemented. See `test-results.md` for executed test evidence.
 
 ## Overview
 
@@ -27,7 +27,8 @@ Stretch functionality will not be started until the Core acceptance criteria are
 | JCR path | `/content/mytickets/tickets/{ticketId}/comments/{commentId}/` |
 | API | Path-bound Sling servlets at `/bin/mytickets/api/tickets` |
 | Users | AEM OOTB seed users; `UserManager` existence validation |
-| Auth | Not in Core; client-supplied `createdBy`/`assignedTo` |
+| Auth | **Stretch:** AEM native session + group authorization |
+| `createdBy` | **Stretch:** server-derived from authenticated user |
 | Search | JCR-SQL2 `LIKE` on title/description |
 | Java | 21 (validated — see Technical Baseline Alignment below) |
 | AEM SDK | `2026.8.27673.20260811T193135Z-260700` (validated) |
@@ -340,6 +341,31 @@ Complete:
 | M7 — Integration Tests | State-machine and API ITs pass on Publish ✅ |
 | M8 — Topology | Author/Publisher/Dispatcher validated ✅ |
 | M9 — Final Review | All Core acceptance criteria pass ✅ |
+| M10 — Stretch Auth | AEM native auth + groups + protected API ✅ |
+
+## Phase 13 — Stretch: AEM Authentication & Authorization ✅
+
+### Tasks (Complete)
+
+* Authentication design — AEM native (Granite login + CUG); rejected custom login/JWT
+* Repoinit groups: `mytickets-users`, `mytickets-agents`, `mytickets-admins` with nesting
+* Seed users: `ticketuser`, `agent1–3`, `admin` group assignments
+* CUG on ticket pages (`ui.content`)
+* `TicketAuthorizationService` — group checks, assignee validation, assignee listing via service user
+* `TicketApiAuthorizationFilter` — GET requires users; POST/PATCH requires agents/admins
+* `AuthenticatedUserRequestFilter` + `RequestAuthenticatedUserSource` — session identity binding
+* `UnauthorizedException` / `ForbiddenException` — API error mapping (401/403)
+* Server-derived `createdBy`; `RequestBodyParser` rejects client `createdBy`
+* Frontend: `data-can-write`, 401 login redirect, logout button, disabled read-only UI
+* Dispatcher: login/logout filter rules; cache deny for auth paths and ticket pages
+* Tests: filter tests, auth ITs, model tests, service regression
+* Service user ACL: `jcr:read` on `/home/users` and `/home/groups` for assignee enumeration
+
+### Validation
+
+* `mvn test -pl core` — 187/187 (2026-08-26)
+* `TicketApiAuthIT` + updated `TicketApiIT` — verified 2026-08-27 (full IT suite)
+* Partial manual curl validation on Publish — see `test-results.md`
 
 ## AI Usage Plan
 

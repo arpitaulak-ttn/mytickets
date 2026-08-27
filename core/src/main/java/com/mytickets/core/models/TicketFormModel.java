@@ -30,16 +30,14 @@ import org.apache.sling.models.annotations.injectorspecific.SlingObject;
 import org.apache.sling.models.annotations.injectorspecific.ValueMapValue;
 import org.apache.sling.settings.SlingSettingsService;
 
+import com.mytickets.core.security.TicketAuthorizationService;
+import com.mytickets.core.security.TicketSecurityConstants;
+
 /**
  * Author configuration for the ticket form component. Does not load or persist ticket data.
  */
-@Model(adaptables = Resource.class, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
+@Model(adaptables = {Resource.class, SlingHttpServletRequest.class}, defaultInjectionStrategy = DefaultInjectionStrategy.OPTIONAL)
 public class TicketFormModel {
-
-    private static final List<AssigneeOption> DEFAULT_ASSIGNEES = List.of(
-            new AssigneeOption("agent1", "Agent 1"),
-            new AssigneeOption("agent2", "Agent 2"),
-            new AssigneeOption("agent3", "Agent 3"));
 
     @ValueMapValue
     private String apiBasePath;
@@ -49,10 +47,6 @@ public class TicketFormModel {
 
     @ValueMapValue
     private String detailPagePath;
-
-    @ValueMapValue
-    @Default(values = "admin")
-    private String defaultCreatedBy;
 
     @ValueMapValue
     @Default(values = TicketUiConstants.REDIRECT_DETAIL)
@@ -67,6 +61,9 @@ public class TicketFormModel {
     @OSGiService
     private SlingSettingsService slingSettings;
 
+    @OSGiService
+    private TicketAuthorizationService authorizationService;
+
     public String getApiBasePath() {
         return StringUtils.defaultIfBlank(apiBasePath, TicketUiConstants.DEFAULT_API_BASE_PATH);
     }
@@ -79,10 +76,6 @@ public class TicketFormModel {
         return TicketUiPathSupport.mapPagePath(resourceResolver, request, slingSettings, detailPagePath);
     }
 
-    public String getDefaultCreatedBy() {
-        return defaultCreatedBy;
-    }
-
     public String getSuccessRedirectTarget() {
         return StringUtils.defaultIfBlank(successRedirectTarget, TicketUiConstants.REDIRECT_DETAIL);
     }
@@ -91,7 +84,25 @@ public class TicketFormModel {
         return TicketUiConstants.REDIRECT_DETAIL.equalsIgnoreCase(getSuccessRedirectTarget());
     }
 
+    public String getCurrentUserId() {
+        if (request != null && StringUtils.isNotBlank(request.getRemoteUser())) {
+            return request.getRemoteUser();
+        }
+        return resourceResolver == null ? "" : StringUtils.defaultString(resourceResolver.getUserID());
+    }
+
+    public boolean isCanWrite() {
+        return authorizationService != null && authorizationService.canWrite(resourceResolver, getCurrentUserId());
+    }
+
+    public String getLoginPath() {
+        return TicketSecurityConstants.GRANITE_LOGIN_PATH;
+    }
+
     public List<AssigneeOption> getAssigneeOptions() {
-        return Collections.unmodifiableList(DEFAULT_ASSIGNEES);
+        if (authorizationService == null) {
+            return Collections.emptyList();
+        }
+        return Collections.unmodifiableList(authorizationService.listAgentAssigneeOptions(resourceResolver));
     }
 }

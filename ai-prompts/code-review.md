@@ -83,3 +83,25 @@ Archetype tests are low severity; ticket ITs are the Core signal.
 ### Validation
 
 `test-results.md`; `mvn verify -Plocal -pl it.tests` BUILD SUCCESS (2026-08-25, verified twice).
+
+---
+
+## Session: Stretch — Security review (summary)
+
+**Prompt summary reconstructed from available development history.**
+
+### Purpose
+
+Review Stretch auth for impersonation, API bypass, anonymous write, admin privilege use.
+
+### Cursor response (summary)
+
+Documented CR-10–CR-13 in `code-review-notes.md`; confirmed server `createdBy`, API filter authority, service user for assignees.
+
+### Human decision
+
+Accepted backend-authoritative model; rejected JWT and adminResourceResolver.
+
+### Validation
+
+Unit tests + partial manual curl; see `code-review-notes.md` Stretch section.

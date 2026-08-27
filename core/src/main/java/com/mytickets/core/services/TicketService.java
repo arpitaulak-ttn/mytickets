@@ -16,6 +16,7 @@
 package com.mytickets.core.services;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -24,6 +25,7 @@ import com.mytickets.core.domain.Ticket;
 import com.mytickets.core.domain.TicketPriority;
 import com.mytickets.core.domain.TicketStatus;
 import com.mytickets.core.domain.ValidationException;
+import com.mytickets.core.security.TicketAuthorizationService;
 import com.mytickets.core.services.dto.CreateTicketRequest;
 import com.mytickets.core.services.dto.TicketListResult;
 import com.mytickets.core.services.dto.UpdateTicketRequest;
@@ -37,14 +39,19 @@ public class TicketService {
     @Reference
     private TicketPersistenceService ticketPersistenceService;
 
-    public Ticket createTicket(CreateTicketRequest request) {
+    @Reference
+    private TicketAuthorizationService authorizationService;
+
+    public Ticket createTicket(ResourceResolver resourceResolver, CreateTicketRequest request) {
         validateCreateRequest(request);
+        String callerUserId = authorizationService.getAuthenticatedUserId(resourceResolver);
+        authorizationService.validateAssignee(resourceResolver, request.getAssignedTo());
         TicketPriority priority = TicketValueParser.parsePriority(request.getPriority());
         return ticketPersistenceService.createTicket(
                 request.getTitle(),
                 request.getDescription(),
                 priority,
-                request.getCreatedBy(),
+                callerUserId,
                 request.getAssignedTo());
     }
 
@@ -57,7 +64,7 @@ public class TicketService {
         return new TicketListResult(ticketPersistenceService.listTickets(status, keyword));
     }
 
-    public Ticket updateTicket(String ticketId, UpdateTicketRequest request) {
+    public Ticket updateTicket(ResourceResolver resourceResolver, String ticketId, UpdateTicketRequest request) {
         if (!request.isTitleSet() && !request.isDescriptionSet()
                 && !request.isPrioritySet() && !request.isAssignedToSet()) {
             throw new ValidationException("request", "At least one field must be provided for update");
@@ -71,6 +78,7 @@ public class TicketService {
                 ? TicketValueParser.parsePriority(request.getPriority())
                 : existing.getPriority();
         String assignedTo = request.isAssignedToSet() ? request.getAssignedTo() : existing.getAssignedTo();
+        authorizationService.validateAssignee(resourceResolver, assignedTo);
 
         return ticketPersistenceService.updateTicket(ticketId, title, description, priority, assignedTo);
     }
@@ -90,8 +98,14 @@ public class TicketService {
         if (request == null) {
             throw new ValidationException("request", "Request is required");
         }
-        if (StringUtils.isBlank(request.getCreatedBy())) {
-            throw new ValidationException("createdBy", "createdBy is required");
+        if (StringUtils.isBlank(request.getTitle())) {
+            throw new ValidationException("title", "Title is required");
+        }
+        if (StringUtils.isBlank(request.getDescription())) {
+            throw new ValidationException("description", "Description is required");
+        }
+        if (StringUtils.isBlank(request.getPriority())) {
+            throw new ValidationException("priority", "Priority is required");
         }
     }
 }

@@ -138,3 +138,25 @@ New UI framework; external assets; pagination/sorting UI.
 ### Validation
 
 `npm run prod`; browser check on Publish.
+
+---
+
+## Session: Stretch — Authentication & authorization design (summary)
+
+**Prompt summary reconstructed from available development history.**
+
+### Purpose
+
+Design Stretch auth using AEM-native mechanisms; document group model and API boundaries.
+
+### Cursor response (summary)
+
+Granite login + CUG for pages; `TicketApiAuthorizationFilter` for API; nested groups; server `createdBy`; service user for assignee enumeration.
+
+### Human decision
+
+Accepted. Rejected custom login, JWT, client `createdBy`, frontend-only security.
+
+### Validation
+
+Implementation + `design-notes.md` Stretch section; unit/integration tests per `test-results.md`.

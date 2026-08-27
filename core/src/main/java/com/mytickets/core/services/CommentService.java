@@ -16,11 +16,13 @@
 package com.mytickets.core.services;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
 import com.mytickets.core.domain.Comment;
 import com.mytickets.core.domain.ValidationException;
+import com.mytickets.core.security.TicketAuthorizationService;
 import com.mytickets.core.services.dto.CommentListResult;
 import com.mytickets.core.services.dto.CreateCommentRequest;
 
@@ -33,9 +35,13 @@ public class CommentService {
     @Reference
     private CommentPersistenceService commentPersistenceService;
 
-    public Comment createComment(String ticketId, CreateCommentRequest request) {
+    @Reference
+    private TicketAuthorizationService authorizationService;
+
+    public Comment createComment(ResourceResolver resourceResolver, String ticketId, CreateCommentRequest request) {
         validateCreateRequest(request);
-        return commentPersistenceService.createComment(ticketId, request.getMessage(), request.getCreatedBy());
+        String callerUserId = authorizationService.getAuthenticatedUserId(resourceResolver);
+        return commentPersistenceService.createComment(ticketId, request.getMessage(), callerUserId);
     }
 
     public CommentListResult listComments(String ticketId) {
@@ -46,8 +52,8 @@ public class CommentService {
         if (request == null) {
             throw new ValidationException("request", "Request is required");
         }
-        if (StringUtils.isBlank(request.getCreatedBy())) {
-            throw new ValidationException("createdBy", "createdBy is required");
+        if (StringUtils.isBlank(request.getMessage())) {
+            throw new ValidationException("message", "message is required");
         }
     }
 }

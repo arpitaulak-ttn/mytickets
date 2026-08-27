@@ -32,13 +32,13 @@ import com.mytickets.core.services.dto.UpdateTicketRequest;
 public final class RequestBodyParser {
 
     private static final Set<String> FORBIDDEN_CREATE_FIELDS = Set.of(
-            "id", "status", "createdAt", "updatedAt");
+            "id", "status", "createdBy", "createdAt", "updatedAt");
 
     private static final Set<String> FORBIDDEN_UPDATE_FIELDS = Set.of(
             "id", "status", "createdBy", "createdAt", "updatedAt");
 
     private static final Set<String> FORBIDDEN_COMMENT_FIELDS = Set.of(
-            "id", "ticketId", "createdAt");
+            "id", "ticketId", "createdBy", "createdAt");
 
     private static final Set<String> ALLOWED_STATUS_FIELDS = Set.of("status");
 
@@ -53,10 +53,9 @@ public final class RequestBodyParser {
         String title = textValue(root, "title");
         String description = textValue(root, "description");
         String priority = textValue(root, "priority");
-        String createdBy = textValue(root, "createdBy");
         String assignedTo = optionalTextValue(root, "assignedTo");
 
-        return new CreateTicketRequest(title, description, priority, createdBy, assignedTo);
+        return new CreateTicketRequest(title, description, priority, assignedTo);
     }
 
     public static UpdateTicketRequest parseUpdateTicket(JsonNode root) {
@@ -103,9 +102,8 @@ public final class RequestBodyParser {
         rejectForbiddenFields(root, FORBIDDEN_COMMENT_FIELDS);
 
         String message = textValue(root, "message");
-        String createdBy = textValue(root, "createdBy");
 
-        return new CreateCommentRequest(message, createdBy);
+        return new CreateCommentRequest(message);
     }
 
     private static void requireObject(JsonNode root, String message) {

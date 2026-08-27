@@ -1,12 +1,16 @@
 # My Ticket System
 
-An AEM as a Cloud Service Support Ticket Management System (Core scope).
+An AEM as a Cloud Service Support Ticket Management System (**Core** + **Stretch: Authentication & Authorization**).
 
 ## Project Overview
 
 Internal support-ticket application: create, list, view, update, comment, search, and filter tickets with backend state-machine enforcement and JCR persistence on **Publisher**.
 
-**Stretch features not implemented:** authentication, RBAC, pagination, sorting, user-management UI, Cypress automation.
+**Core (implemented):** ticket CRUD, comments, search/filter, state machine, REST API, AEM components, Dispatcher rules, integration tests.
+
+**Stretch (implemented):** AEM-native authentication (Granite login + CUG), group-based authorization, server-derived `createdBy`, protected APIs, logout button.
+
+**Stretch (not implemented):** pagination, sorting, user-management UI, Cypress automation.
 
 ## Architecture
 
@@ -93,17 +97,54 @@ cd dispatcher && ./bin/validate.sh src
    - Create: `http://localhost:4503/us/en/tickets/create.html`
    - Detail: `http://localhost:4503/us/en/tickets/detail.html?ticketId=<id>`
 
-## Seed Users
+## Authentication & Authorization (Stretch)
 
-Repoinit in `ui.config` creates on Author and Publish:
+The application uses **AEM's native authentication** — no custom login page, no JWT, no application-managed passwords.
 
-| User ID | Password | Purpose |
-| ------- | -------- | ------- |
-| `agent1` | `agent1` | Sample agent |
-| `agent2` | `agent2` | Sample agent |
-| `agent3` | `agent3` | Sample agent |
+### AEM groups (repoinit)
 
-`admin` exists OOTB. Use these IDs for `createdBy` and `assignedTo` in UI/API. No user lookup API in Core.
+| Group | Purpose |
+| ----- | ------- |
+| `mytickets-users` | Read access — ticket pages (CUG) and read API |
+| `mytickets-agents` | Write access — create/update tickets, assign, comment, status changes (nested under `mytickets-users`) |
+| `mytickets-admins` | Same write capabilities as agents (nested under `mytickets-agents`) |
+
+### Local seed users
+
+Repoinit in `ui.config` creates users and group membership on Author and Publish:
+
+| User ID | Groups | Typical use |
+| ------- | ------ | ----------- |
+| `ticketuser` | `mytickets-users` | Read-only ticket access |
+| `agent1`, `agent2`, `agent3` | `mytickets-agents` (+ inherited `mytickets-users`) | Agent workflows |
+| `admin` | `mytickets-admins` (+ inherited groups) | Full agent/admin access |
+
+Passwords for local dev users match the user ID (repoinit `create user … with password …`). **Do not use these credentials outside local AEM.**
+
+### Access flow
+
+1. Unauthenticated user requests a ticket page → AEM CUG redirects to Granite login (`/libs/granite/core/content/login.html?resource=…`).
+2. After successful login → user returns to the requested ticket page.
+3. **Page access:** CUG requires membership in `mytickets-users`.
+4. **API access:** `TicketApiAuthorizationFilter` enforces group checks server-side (GET requires `mytickets-users`; POST/PATCH require agent/admin).
+5. **Write UI:** HTL sets `data-can-write` from `TicketAuthorizationService`; frontend disables mutation controls when false. Backend remains authoritative.
+6. **Logout:** **Log out** link → `/system/sling/logout.html?resource=<current-page>`.
+
+### Identity rules
+
+- `createdBy` is **server-derived** from the authenticated AEM session user on create (client cannot supply it).
+- `assignedTo` is optional; when provided, backend validates the user exists and is in `mytickets-agents` or `mytickets-admins`.
+- JCR persistence uses service user `mytickets-service` (not `adminResourceResolver`, not anonymous write).
+
+### Ticket pages (Publish)
+
+| Page | URL (short) | CUG |
+| ---- | ----------- | --- |
+| List | `http://localhost:4503/us/en/tickets.html` | Yes |
+| Create | `http://localhost:4503/us/en/tickets/create.html` | Yes |
+| Detail | `http://localhost:4503/us/en/tickets/detail.html?ticketId=<id>` | Yes |
+
+Unauthorized authenticated users (not in `mytickets-users`) are denied by CUG. Authenticated read-only users see tickets but cannot create/edit (API returns 403 for mutations).
 
 ## API Overview
 
@@ -140,7 +181,7 @@ Clientlibs: `mytickets.site` (Webpack → `clientlib-site`).
 mvn test -pl core
 ```
 
-**Last run (2026-08-25):** 176 tests, 0 failures.
+**Last run (2026-08-26):** 187 tests, 0 failures (includes Stretch auth tests).
 
 ### Integration tests (Author and Publish must be running)
 
@@ -148,27 +189,29 @@ mvn test -pl core
 mvn verify -Plocal -pl it.tests
 ```
 
-**Last run (2026-08-25, 14:39 IST):** BUILD SUCCESS — 33/33 tests passed (`GetPageIT` 4, `TicketPageUrlIT` 4, `CreatePageIT` 1, `TicketApiIT` 24). Requires Author (`:4502`) and Publish (`:4503`).
+**Last run (Core, 2026-08-25):** BUILD SUCCESS — 33/33 tests passed.  
+**Stretch:** `TicketApiAuthIT` included in full IT suite — **verified 2026-08-27** (39 tests). See `test-results.md`.
 
 See `test-results.md` for manual Dispatcher E2E and AEM restart persistence validation.
 
-## Known Limitations (Core)
+## Known Limitations
 
-* No authentication — `createdBy`/`assignedTo` are client-supplied
-* No RBAC, pagination, or sorting
-* No user-management UI
+* No pagination or sorting
+* No user-management UI (assignee list comes from AEM group membership via service user)
 * No screenshot archive in repository
-* Cypress / `ui.tests` not executed (Stretch)
+* Cypress / `ui.tests` not executed
+
+Stretch auth validation (CUG login redirect, Dispatcher auth E2E, full IT suite) — verified 2026-08-27. See `test-results.md`.
 
 ## Core vs Stretch
 
-| Core (implemented) | Stretch (excluded) |
-| ------------------ | ------------------ |
-| Ticket CRUD + comments | Authentication |
-| State machine | RBAC |
-| Search + status filter | Pagination/sorting |
-| AEM components + JS | Cypress UI automation |
-| Integration tests | Additional entities |
+| Core (implemented) | Stretch — Auth (implemented) | Stretch (not implemented) |
+| ------------------ | ---------------------------- | ------------------------- |
+| Ticket CRUD + comments | AEM native login + CUG | Pagination/sorting |
+| State machine | Group-based authorization | Cypress UI automation |
+| Search + status filter | Server-derived `createdBy` | |
+| AEM components + JS | Protected API filter | |
+| Integration tests | Auth ITs + extended unit tests | |
 
 ## Troubleshooting
 
@@ -178,7 +221,10 @@ See `test-results.md` for manual Dispatcher E2E and AEM restart persistence vali
 | UI empty / errors | Browser network tab; CSRF for POST/PATCH |
 | Short URL 404 on Publish | `ui.config` publish resource resolver mapping installed |
 | IT failures | Publish on `:4503`; seed users from repoinit |
+| API 401 / 403 | Check AEM session login and group membership (`mytickets-users` for read, `mytickets-agents`/`mytickets-admins` for write) |
 | API 403 / persistence errors | Redeploy `ui.config`; verify `mytickets-service` principal ACL in User Management (not resource ACL on `/content/mytickets/tickets`) |
+| Login page 404 on Dispatcher | Reload Dispatcher; verify `filters.any` allows Granite login and `/system/sling/logout.html` |
+| Form fields disabled for agents | Hard-refresh; verify `data-can-write="true"` in page HTML (HTL must emit explicit string, not boolean attribute) |
 | `mvn verify` IT errors | Author ITs need `:4502` or ignore archetype IT classes |
 
 ## Assessment Documentation

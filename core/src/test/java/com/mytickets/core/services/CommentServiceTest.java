@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.apache.sling.api.resource.ResourceResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,12 +28,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.mytickets.core.domain.Comment;
 import com.mytickets.core.domain.Ticket;
 import com.mytickets.core.domain.TicketNotFoundException;
-import com.mytickets.core.domain.UserNotFoundException;
+import com.mytickets.core.domain.UnauthorizedException;
 import com.mytickets.core.domain.ValidationException;
 import com.mytickets.core.services.dto.CommentListResult;
 import com.mytickets.core.services.dto.CreateCommentRequest;
 import com.mytickets.core.services.dto.CreateTicketRequest;
 import com.mytickets.core.testcontext.AppAemContext;
+import com.mytickets.core.testcontext.AuthTestSupport;
 import com.mytickets.core.testcontext.PersistenceTestFixtures;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
@@ -45,21 +47,28 @@ class CommentServiceTest {
 
     private TicketService ticketService;
     private CommentService commentService;
+    private ResourceResolver resourceResolver;
 
     @BeforeEach
     void setUp() throws Exception {
         PersistenceTestFixtures.ApplicationHarness harness = PersistenceTestFixtures.applicationHarness(context);
         ticketService = harness.ticketService;
         commentService = harness.commentService;
+        resourceResolver = AuthTestSupport.loginAs(context, "admin");
+    }
+
+    private void loginAs(String userId) {
+        resourceResolver = AuthTestSupport.loginAs(context, userId);
     }
 
     @Test
-    void createCommentPersistsRequiredFields() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", null));
+    void createCommentPersistsRequiredFields() throws Exception {
+        Ticket ticket = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", null));
+        loginAs("agent1");
 
-        Comment created = commentService.createComment(ticket.getId(),
-                new CreateCommentRequest("Investigating issue", "agent1"));
+        Comment created = commentService.createComment(resourceResolver, ticket.getId(),
+                new CreateCommentRequest("Investigating issue"));
 
         assertTrue(created.getId().startsWith("comment-"));
         assertEquals(ticket.getId(), created.getTicketId());
@@ -69,12 +78,13 @@ class CommentServiceTest {
     }
 
     @Test
-    void listCommentsReturnsCommentsForTicket() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", null));
+    void listCommentsReturnsCommentsForTicket() throws Exception {
+        Ticket ticket = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", null));
 
-        commentService.createComment(ticket.getId(), new CreateCommentRequest("First", "agent1"));
-        commentService.createComment(ticket.getId(), new CreateCommentRequest("Second", "admin"));
+        commentService.createComment(resourceResolver, ticket.getId(), new CreateCommentRequest("First"));
+        loginAs("agent1");
+        commentService.createComment(resourceResolver, ticket.getId(), new CreateCommentRequest("Second"));
 
         CommentListResult result = commentService.listComments(ticket.getId());
 
@@ -89,46 +99,37 @@ class CommentServiceTest {
 
     @Test
     void createCommentThrowsForMissingTicket() {
-        assertThrows(TicketNotFoundException.class, () -> commentService.createComment("missing",
-                new CreateCommentRequest("Message", "agent1")));
+        assertThrows(TicketNotFoundException.class, () -> commentService.createComment(resourceResolver, "missing",
+                new CreateCommentRequest("Message")));
     }
 
     @Test
     void createCommentRejectsBlankMessage() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", null));
+        Ticket ticket = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", null));
 
         ValidationException ex = assertThrows(ValidationException.class, () -> commentService.createComment(
-                ticket.getId(), new CreateCommentRequest(" ", "agent1")));
+                resourceResolver, ticket.getId(), new CreateCommentRequest(" ")));
         assertEquals("message", ex.getField());
     }
 
     @Test
-    void createCommentRejectsMissingCreatedBy() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", null));
+    void createCommentRequiresAuthentication() throws Exception {
+        Ticket ticket = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "MEDIUM", null));
+        loginAs(null);
 
-        ValidationException ex = assertThrows(ValidationException.class, () -> commentService.createComment(
-                ticket.getId(), new CreateCommentRequest("Message", " ")));
-        assertEquals("createdBy", ex.getField());
-    }
-
-    @Test
-    void createCommentRejectsUnknownCreatedBy() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "MEDIUM", "admin", null));
-
-        assertThrows(UserNotFoundException.class, () -> commentService.createComment(
-                ticket.getId(), new CreateCommentRequest("Message", "unknown-user")));
+        assertThrows(UnauthorizedException.class, () -> commentService.createComment(
+                resourceResolver, ticket.getId(), new CreateCommentRequest("Message")));
     }
 
     @Test
     void commentsPersistAcrossSeparateServiceCalls() {
-        Ticket ticket = ticketService.createTicket(new CreateTicketRequest(
-                "Title", "Description", "LOW", "admin", null));
+        Ticket ticket = ticketService.createTicket(resourceResolver, new CreateTicketRequest(
+                "Title", "Description", "LOW", null));
 
-        Comment created = commentService.createComment(ticket.getId(),
-                new CreateCommentRequest("Persisted note", "agent1"));
+        Comment created = commentService.createComment(resourceResolver, ticket.getId(),
+                new CreateCommentRequest("Persisted note"));
         CommentListResult loaded = commentService.listComments(ticket.getId());
 
         assertEquals(1, loaded.getItems().size());

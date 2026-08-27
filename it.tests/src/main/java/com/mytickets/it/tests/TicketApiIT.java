@@ -46,7 +46,6 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 public class TicketApiIT {
 
-  private static final String CREATED_BY = "admin";
   private static final String ASSIGNED_TO = "agent1";
 
   @ClassRule
@@ -66,13 +65,14 @@ public class TicketApiIT {
   public void createTicketReturns201AndPersists() throws Exception {
     String title = TicketApiHttpSupport.uniqueTitle("Create ticket");
     JsonNode created = TicketApiHttpSupport.createTicket(
-        publishClient, title, "Integration test description", "HIGH", CREATED_BY, ASSIGNED_TO);
+        publishClient, title, "Integration test description", "HIGH", ASSIGNED_TO);
 
     assertTrue(created.get("id").asText().startsWith("ticket-"));
     assertEquals(title, created.get("title").asText());
     assertEquals("Open", created.get("status").asText());
     assertEquals("HIGH", created.get("priority").asText());
     assertEquals(ASSIGNED_TO, created.get("assignedTo").asText());
+    assertEquals("admin", created.get("createdBy").asText());
     assertNotNull(created.get("createdAt").asText());
     assertNotNull(created.get("updatedAt").asText());
 
@@ -87,9 +87,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("No assignee"),
         "Description",
-        "LOW",
-        CREATED_BY);
-
+        "LOW");
     assertTrue(created.get("assignedTo").isNull());
   }
 
@@ -104,7 +102,7 @@ public class TicketApiIT {
   public void listTicketsReturnsSummariesWithoutDescription() throws Exception {
     String title = TicketApiHttpSupport.uniqueTitle("List ticket");
     JsonNode created = TicketApiHttpSupport.createTicket(
-        publishClient, title, "Hidden in list", "MEDIUM", CREATED_BY);
+        publishClient, title, "Hidden in list", "MEDIUM");
 
     JsonNode list = TicketApiHttpSupport.listTickets(publishClient, title, null);
     assertTrue(list.get("items").isArray());
@@ -118,7 +116,7 @@ public class TicketApiIT {
   public void updateTicketFieldsReturns200() throws Exception {
     String title = TicketApiHttpSupport.uniqueTitle("Update ticket");
     JsonNode created = TicketApiHttpSupport.createTicket(
-        publishClient, title, "Original description", "LOW", CREATED_BY);
+        publishClient, title, "Original description", "LOW");
 
     JsonNode updated = TicketApiHttpSupport.updateTicket(
         publishClient,
@@ -145,8 +143,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Patch status rejected"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
 
     SlingHttpResponse response = TicketApiHttpSupport.patchJson(
         publishClient,
@@ -169,16 +166,16 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Comment ticket"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
 
     String ticketId = created.get("id").asText();
     JsonNode comment = TicketApiHttpSupport.createComment(
-        publishClient, ticketId, "Reproduced on Publish", ASSIGNED_TO);
+        publishClient, ticketId, "Reproduced on Publish");
 
     assertTrue(comment.get("id").asText().startsWith("comment-"));
     assertEquals(ticketId, comment.get("ticketId").asText());
     assertEquals("Reproduced on Publish", comment.get("message").asText());
+    assertEquals("admin", comment.get("createdBy").asText());
 
     JsonNode comments = TicketApiHttpSupport.listComments(publishClient, ticketId);
     assertEquals(1, comments.get("items").size());
@@ -189,7 +186,7 @@ public class TicketApiIT {
   public void searchByKeywordIsCaseInsensitive() throws Exception {
     String keyword = TicketApiHttpSupport.uniqueTitle("SearchAlpha");
     TicketApiHttpSupport.createTicket(
-        publishClient, keyword, "Find me in description", "LOW", CREATED_BY);
+        publishClient, keyword, "Find me in description", "LOW");
 
     JsonNode matches = TicketApiHttpSupport.listTickets(publishClient, "searchalpha", null);
     assertTrue(matches.get("items").size() >= 1);
@@ -203,7 +200,7 @@ public class TicketApiIT {
   public void filterByStatusReturnsMatchingTickets() throws Exception {
     String title = TicketApiHttpSupport.uniqueTitle("Status filter");
     JsonNode created = TicketApiHttpSupport.createTicket(
-        publishClient, title, "Description", "MEDIUM", CREATED_BY);
+        publishClient, title, "Description", "MEDIUM");
     String ticketId = created.get("id").asText();
 
     TicketApiHttpSupport.changeStatus(publishClient, ticketId, "In Progress", 200);
@@ -221,7 +218,7 @@ public class TicketApiIT {
   public void combineSearchAndStatusFilter() throws Exception {
     String title = TicketApiHttpSupport.uniqueTitle("Combined filter");
     JsonNode created = TicketApiHttpSupport.createTicket(
-        publishClient, title, "Combined filter description", "HIGH", CREATED_BY);
+        publishClient, title, "Combined filter description", "HIGH");
     String ticketId = created.get("id").asText();
 
     TicketApiHttpSupport.changeStatus(publishClient, ticketId, "In Progress", 200);
@@ -251,8 +248,7 @@ public class TicketApiIT {
         {
           "title": "Invalid priority",
           "description": "Description",
-          "priority": "URGENT",
-          "createdBy": "admin"
+          "priority": "URGENT"
         }
         """,
         400);
@@ -279,8 +275,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Closed field update"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
     String ticketId = created.get("id").asText();
 
     TicketApiHttpSupport.changeStatus(publishClient, ticketId, "In Progress", 200);
@@ -316,7 +311,7 @@ public class TicketApiIT {
         TicketApiHttpSupport.BASE_PATH,
         """
         {
-          "description": "Missing title and createdBy",
+          "description": "Missing title",
           "priority": "HIGH"
         }
         """,
@@ -325,20 +320,37 @@ public class TicketApiIT {
   }
 
   @Test
-  public void createTicketRejectsUnknownUser() throws Exception {
+  public void createTicketRejectsUnknownAssignee() throws Exception {
     SlingHttpResponse response = TicketApiHttpSupport.postJson(
         publishClient,
         TicketApiHttpSupport.BASE_PATH,
         """
         {
-          "title": "Unknown user",
+          "title": "Unknown assignee",
           "description": "Description",
           "priority": "HIGH",
-          "createdBy": "unknown-user-it-test"
+          "assignedTo": "unknown-user-it-test"
         }
         """,
         404);
     assertEquals("USER_NOT_FOUND", TicketApiHttpSupport.errorCode(response));
+  }
+
+  @Test
+  public void createTicketIgnoresClientCreatedBy() throws Exception {
+    SlingHttpResponse response = TicketApiHttpSupport.postJson(
+        publishClient,
+        TicketApiHttpSupport.BASE_PATH,
+        """
+        {
+          "title": "Server identity",
+          "description": "Description",
+          "priority": "HIGH",
+          "createdBy": "agent1"
+        }
+        """,
+        400);
+    assertEquals("VALIDATION_ERROR", TicketApiHttpSupport.errorCode(response));
   }
 
   @Test
@@ -347,16 +359,14 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Empty comment"),
         "Description",
-        "LOW",
-        CREATED_BY);
+        "LOW");
 
     SlingHttpResponse response = TicketApiHttpSupport.postJson(
         publishClient,
         TicketApiHttpSupport.commentsPath(created.get("id").asText()),
         """
         {
-          "message": "   ",
-          "createdBy": "admin"
+          "message": "   "
         }
         """,
         400);
@@ -370,8 +380,7 @@ public class TicketApiIT {
         TicketApiHttpSupport.commentsPath("ticket-does-not-exist"),
         """
         {
-          "message": "No ticket",
-          "createdBy": "admin"
+          "message": "No ticket"
         }
         """,
         404);
@@ -379,13 +388,12 @@ public class TicketApiIT {
   }
 
   @Test
-  public void createCommentRejectsUnknownUser() throws Exception {
+  public void createCommentRejectsClientCreatedBy() throws Exception {
     JsonNode created = TicketApiHttpSupport.createTicket(
         publishClient,
-        TicketApiHttpSupport.uniqueTitle("Comment user"),
+        TicketApiHttpSupport.uniqueTitle("Comment identity"),
         "Description",
-        "LOW",
-        CREATED_BY);
+        "LOW");
 
     SlingHttpResponse response = TicketApiHttpSupport.postJson(
         publishClient,
@@ -393,11 +401,11 @@ public class TicketApiIT {
         """
         {
           "message": "Comment",
-          "createdBy": "unknown-user-it-test"
+          "createdBy": "agent1"
         }
         """,
-        404);
-    assertEquals("USER_NOT_FOUND", TicketApiHttpSupport.errorCode(response));
+        400);
+    assertEquals("VALIDATION_ERROR", TicketApiHttpSupport.errorCode(response));
   }
 
   @Test
@@ -406,8 +414,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Valid transitions"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
     String ticketId = ticket.get("id").asText();
 
     assertStatusChange(ticketId, "In Progress", "In Progress");
@@ -421,8 +428,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Open to cancelled"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
 
     assertStatusChange(ticket.get("id").asText(), "Cancelled", "Cancelled");
   }
@@ -433,8 +439,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Progress to cancelled"),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
     String ticketId = ticket.get("id").asText();
 
     assertStatusChange(ticketId, "In Progress", "In Progress");
@@ -484,8 +489,7 @@ public class TicketApiIT {
         publishClient,
         TicketApiHttpSupport.uniqueTitle("Status-" + targetStatus.replace(' ', '-')),
         "Description",
-        "MEDIUM",
-        CREATED_BY);
+        "MEDIUM");
     String ticketId = ticket.get("id").asText();
 
     if ("Open".equals(targetStatus)) {

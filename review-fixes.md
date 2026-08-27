@@ -14,6 +14,18 @@ Fixes applied following AI-assisted code review (`code-review-notes.md`).
 | CR-08 | CSRF token in frontend API client | `ticket-api.js` | Manual mutation UI |
 | CR-09 | Document archetype IT Author dependency | `test-results.md`, `test-strategy.md` | IT execution record |
 
+## Stretch review fixes
+
+| ID | Fix | Files | Validation |
+| -- | --- | ----- | ---------- |
+| CR-10 | API authorization filter before servlet | `TicketApiAuthorizationFilter.java` | Filter + IT tests |
+| CR-11 | Session user binding + model `canWrite` | `AuthenticatedUserRequestFilter`, models | Unit tests |
+| CR-12 | Service user for assignee options | `TicketAuthorizationService`, repoinit | `TicketAuthorizationServiceTest` |
+| CR-13 | Dispatcher login/logout filters | `filters.any`, `cache/rules.any` | Config review |
+| — | HTL explicit `data-can-write` strings | `ticket-*.html` | curl HTML check |
+| — | Login `resource` pathname fix | `ticket-api.js` | Code review |
+| — | Logout button | `TicketAuthUiModel`, `ticket-auth-actions` | `TicketAuthUiModelTest` |
+
 ## Documentation-only fixes (assessment phase)
 
 | Item | Action |
@@ -25,7 +37,6 @@ Fixes applied following AI-assisted code review (`code-review-notes.md`).
 
 ## Not fixed (documented limitations)
 
-- No authentication
-- No pagination/sorting
-- Archetype Author ITs still fail without Author instance
-- Dispatcher live E2E not recorded in `test-results.md`
+* No pagination/sorting
+* Archetype Author ITs still fail without Author instance
+* Browser CUG login redirect and Dispatcher auth E2E — verified 2026-08-27 (`test-results.md`)

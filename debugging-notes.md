@@ -239,6 +239,94 @@ Redeploy `ui.config`; create ticket via API/UI on Publish.
 
 ---
 
+## Episode 7 — Stretch: form fields disabled for agents (`data-can-write`)
+
+### Problem
+
+After Stretch auth implementation, agent/admin users saw all form inputs disabled; create/edit UI non-functional.
+
+### Investigation
+
+Browser devtools showed `data-can-write` present without value (HTML boolean attribute). JavaScript checked `getAttribute('data-can-write') === 'true'`, which failed for empty attribute.
+
+### Cursor assistance
+
+Identified HTL boolean rendering vs strict string comparison in `ticket-form.js` / `ticket-detail.js`.
+
+### Human validation
+
+curl page HTML as `agent1` — confirmed `data-can-write` without `="true"` before fix; `data-can-write="true"` after HTL change.
+
+### Root cause
+
+HTL `${model.canWrite}` renders boolean attribute without value when true.
+
+### Fix
+
+HTL: `data-can-write="${model.canWrite ? 'true' : 'false'}"` on all ticket components.
+
+### Regression testing
+
+Manual browser check; `TicketFormModelTest` agent `isCanWrite` assertions.
+
+---
+
+## Episode 8 — Stretch: login redirect `resource` parameter
+
+### Problem
+
+After Granite login, user was not returned to the ticket page despite `resource` query parameter.
+
+### Investigation
+
+`buildLoginUrl` used `window.location.href` (full URL with scheme/host). Granite login expects repository path.
+
+### Fix
+
+`ticket-api.js`: use `window.location.pathname + window.location.search` for `resource` param.
+
+### Validation
+
+Full browser CUG redirect and Dispatcher auth flow — verified 2026-08-27 (`test-results.md`).
+
+---
+
+## Episode 9 — Stretch: assignee dropdown shows only current agent
+
+### Problem
+
+Logged in as `agent3`, assignee dropdown showed only "Unassigned" and `agent3`.
+
+### Investigation
+
+`listAgentAssigneeOptions` used end-user `ResourceResolver`; on Publish, users can only enumerate their own user entry under `/home/users`.
+
+### Fix
+
+Load group members via `mytickets-service` `ResourceResolver`; repoinit ACL `jcr:read` on `/home/groups`; recursive group member collection for nested `mytickets-admins`.
+
+### Regression testing
+
+`TicketAuthorizationServiceTest`; manual UI after deploy.
+
+---
+
+## Episode 10 — Stretch: Dispatcher blocks login page
+
+### Problem
+
+Granite login URL not reachable through Dispatcher.
+
+### Fix
+
+Added `filters.any` rules for `/libs/granite/core/content/login.html`, `j_security_check`, Sling login, and logout paths.
+
+### Validation
+
+Config review; live Dispatcher Stretch auth test — validated 2026-08-27 (`test-results.md`).
+
+---
+
 ## Episodes not deeply documented
 
 Smaller issues (content page `cq:responsive`, clientlib entry points, repoinit tickets folder) were resolved during implementation without separate long-form write-ups. See `implementation-plan.md` and git history.
